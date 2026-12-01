@@ -1,6 +1,6 @@
 # Project Management MVP plan
 
-The local MVP runs in one Docker container. FastAPI serves the static Next.js app and its same-origin API. The demo account uses `user` and `password`. Each user owns one board, stored as a JSON document in SQLite. The sign-in session gates board and chat APIs. OpenRouter uses `openai/gpt-oss-120b`. Keep the five existing columns and the project palette.
+The local MVP runs in one Docker container. FastAPI serves the static Next.js app and its same-origin API. The demo account uses `user` and `password`. Each user owns one board, stored as a JSON document in SQLite. The sign-in session gates board and chat APIs. AI calls default to the local Ollama installation with `qwen3:14b`. OpenRouter with `openai/gpt-oss-120b` is an alternative provider you can switch to. Keep the five existing columns and the project palette.
 
 ## Part 1. Plan
 
@@ -86,22 +86,25 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 
 **Done when.** Board changes survive refresh and container restart, and failed saves produce visible feedback without leaving the UI out of sync.
 
-## Part 8. OpenRouter connectivity
+## Part 8. AI provider connectivity
 
-- [ ] Add a server-side OpenRouter client using `OPENROUTER_API_KEY` from the root `.env` and the specified model. Check the current provider documentation for the required request format and model capabilities.
-- [ ] Handle missing configuration, timeouts, and provider errors without logging credentials. Keep the live check separate from automated tests.
+- [ ] Add one server-side client for the OpenAI-compatible chat completions API. `AI_PROVIDER` in the root `.env` selects the provider. The default `ollama` uses the existing local Ollama at `http://host.docker.internal:11434/v1` with `qwen3:14b`. `openrouter` uses OpenRouter with `OPENROUTER_API_KEY` and `openai/gpt-oss-120b`. Only the base URL, model, and key differ.
+- [ ] Check the current Ollama and OpenRouter documentation to confirm that both accept the same request format and a `json_schema` response format for their configured models.
+- [ ] Configure `qwen3:14b` for this use. Find out from the Ollama documentation how to turn off Qwen3's thinking output through the OpenAI-compatible API so that replies contain only the answer. Ollama's default context window may be smaller than the board JSON plus chat history. Confirm the default and, if it is too small, raise it on the Ollama host (for example with `OLLAMA_CONTEXT_LENGTH`), because the OpenAI-compatible API cannot set it per request. Choose a timeout that allows for a local 14B model and for the model loading on the first call.
+- [ ] Let the container reach host Ollama through Compose (`host.docker.internal` mapped to `host-gateway`). Document any host setting Ollama needs on Linux, such as `OLLAMA_HOST`.
+- [ ] Handle an unreachable Ollama, a missing model, a missing key, timeouts, and provider errors without logging credentials. Keep live checks separate from automated tests.
 
-**Tests.** Mock the provider to check the outgoing request and error handling. From the local Docker runtime, run a live smoke check with `2+2` and verify the response is `4`.
+**Tests.** Mock both providers to check the outgoing request and error handling. From the local Docker runtime, run a live `2+2` smoke check against Ollama with `qwen3:14b` and verify the response is exactly `4`, with no thinking text. Record the response time with the model loaded and unloaded. Repeat it against OpenRouter when a key is available.
 
-**Done when.** The container can make a successful live call with the configured model and the key stays on the server.
+**Done when.** The container makes a successful live call to local Ollama by default, setting `AI_PROVIDER=openrouter` switches to OpenRouter, and no key reaches the browser or the logs.
 
 ## Part 9. Board-aware chat API
 
-- [ ] Add an authenticated chat endpoint. Send the latest persisted board JSON, the user's question, and conversation history to OpenRouter on each request.
+- [ ] Add an authenticated chat endpoint. Send the latest persisted board JSON, the user's question, and conversation history to the configured provider on each request.
 - [ ] Define a Structured Outputs schema for a user-facing reply and optional card changes. Support creating, editing, and moving one or more cards, with stable IDs for existing cards and columns.
 - [ ] Validate the proposed changes against the board, apply a valid batch in one transaction through the shared persistence layer, and detect edits made while the AI request was running. Return the reply and the saved board when it changes.
 
-**Tests.** Mock a reply with no changes, each supported operation, and a batch that updates several cards. Check prompt inputs, malformed output, unknown IDs, an invalid operation within a batch, concurrent edits, provider failures, and unsigned requests. Verify with a live call that the configured model returns data conforming to the schema.
+**Tests.** Mock a reply with no changes, each supported operation, and a batch that updates several cards. Check prompt inputs, malformed output, unknown IDs, an invalid operation within a batch, concurrent edits, provider failures, and unsigned requests. Verify with live calls that `qwen3:14b` through Ollama, and `openai/gpt-oss-120b` through OpenRouter when a key is available, return data conforming to the schema. With `qwen3:14b`, repeat the multi-card batch several times and record how often it produces valid operations. If it is unreliable, simplify the schema or prompt before moving on.
 
 **Done when.** Chat can answer from the current board and persist supported card changes. Failed batches leave the board intact.
 
@@ -110,6 +113,6 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 - [ ] Add a responsive chat sidebar with the existing palette. Show the conversation, message input, pending replies, and errors. Keep the draft and history in the current signed-in view and clear them on logout.
 - [ ] Send messages and history to the chat API. Update the displayed board from the saved API response as soon as the assistant changes it.
 
-**Tests.** Cover sending, pending and error states, and applying a returned board in frontend tests. In Playwright, verify a read-only reply, an immediate board refresh after a multi-card change, persistence after browser refresh, logout, and keyboard use of the sidebar. Check the layout at desktop and narrow widths. Run a live smoke test for one board question and one multi-card change.
+**Tests.** Cover sending, pending and error states, and applying a returned board in frontend tests. In Playwright, verify a read-only reply, an immediate board refresh after a multi-card change, persistence after browser refresh, logout, and keyboard use of the sidebar. Check the layout at desktop and narrow widths. Run a live smoke test against Ollama with `qwen3:14b` for one board question and one multi-card change. Check that the pending state stays clear while the local model responds.
 
 **Done when.** A signed-in user can chat alongside the board, see the requested card changes immediately, and find them after refresh.
