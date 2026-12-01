@@ -15,7 +15,10 @@ export function BoardSession() {
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const sessionExpired = useCallback(() => {
+  // Signing out unmounts the workspace, so a chat message cut off by an expired session is kept here.
+  const [unsentMessage, setUnsentMessage] = useState("");
+  const sessionExpired = useCallback((message = "") => {
+    setUnsentMessage(message);
     setError("Your session expired. Sign in again.");
     setStatus("signedOut");
   }, []);
@@ -78,6 +81,7 @@ export function BoardSession() {
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Sign-out failed");
+      setUnsentMessage("");
       setStatus("signedOut");
     } catch {
       setError("Unable to sign out. Try again.");
@@ -90,6 +94,7 @@ export function BoardSession() {
     return (
       <BoardWorkspace
         onSessionExpired={sessionExpired}
+        unsentMessage={unsentMessage}
         renderSessionControls={(saving) => (
           <div className="self-end text-right">
             <button type="button" className={actionClass} onClick={signOut} disabled={pending || saving}>

@@ -5,14 +5,18 @@ import clsx from "clsx";
 import { CardForm } from "@/components/CardForm";
 import type { Card } from "@/lib/kanban";
 
+export type CardChanges = Partial<Pick<Card, "title" | "details">>;
+
 type KanbanCardProps = {
   card: Card;
-  onEdit: (cardId: string, title: string, details: string) => void;
+  onEdit: (cardId: string, changes: CardChanges) => void;
   onDelete: (cardId: string) => void;
 };
 
 export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
-  const [isEditing, setIsEditing] = useState(false);
+  // The card as it was when the form opened, so saving sends only what the user changed.
+  const [editing, setEditing] = useState<Card | null>(null);
+  const isEditing = editing !== null;
   const { listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
   const style = {
@@ -32,15 +36,18 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
       {...(isEditing ? undefined : listeners)}
       data-testid={`card-${card.id}`}
     >
-      {isEditing ? (
+      {editing ? (
         <CardForm
-          card={card}
+          card={editing}
           submitLabel="Save changes"
           onSubmit={(title, details) => {
-            onEdit(card.id, title, details);
-            setIsEditing(false);
+            onEdit(card.id, {
+              ...(title !== editing.title && { title }),
+              ...(details !== editing.details && { details }),
+            });
+            setEditing(null);
           }}
-          onCancel={() => setIsEditing(false)}
+          onCancel={() => setEditing(null)}
         />
       ) : (
         <>
@@ -53,7 +60,7 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
           <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
+              onClick={() => setEditing(card)}
               className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--primary-blue)] transition hover:border-[var(--stroke)]"
               aria-label={`Edit ${card.title}`}
             >

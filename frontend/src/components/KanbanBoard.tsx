@@ -15,6 +15,7 @@ import {
 } from "@dnd-kit/core";
 import clsx from "clsx";
 import { KanbanColumn } from "@/components/KanbanColumn";
+import type { CardChanges } from "@/components/KanbanCard";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, moveCard, type BoardData, type Column } from "@/lib/kanban";
 
@@ -100,14 +101,13 @@ export const KanbanBoard = ({ board, onChange, sessionControls }: KanbanBoardPro
     }));
   };
 
-  const handleEditCard = (cardId: string, title: string, details: string) => {
-    onChange((prev) => ({
-      ...prev,
-      cards: {
-        ...prev.cards,
-        [cardId]: { id: cardId, title, details },
-      },
-    }));
+  const handleEditCard = (cardId: string, changes: CardChanges) => {
+    onChange((prev) => {
+      // The card may have changed or been removed since the form opened, for example by the assistant.
+      const card = prev.cards[cardId];
+      if (!card || Object.keys(changes).length === 0) return prev;
+      return { ...prev, cards: { ...prev.cards, [cardId]: { ...card, ...changes } } };
+    });
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {

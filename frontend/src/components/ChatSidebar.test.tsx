@@ -164,9 +164,70 @@ it("ignores a returned board while a user save is in flight and reloads after th
 
   await act(async () => save.resolve(new Response(null, { status: 409 })));
 
-  expect(await screen.findByText(/The board changed elsewhere/)).toBeVisible();
+  expect(await screen.findByText(/The board changed before your last edit was saved/)).toBeVisible();
   expect(column("col-done").getByTestId("card-card-1")).toBeVisible();
   expect(backlogTitle()).toHaveValue("Backlog");
+});
+
+it("keeps the conflict message when the assistant's reply arrives after the reload", async () => {
+  const chat = deferred();
+  const save = deferred();
+  const assistantBoard = boardWith((board) => {
+    board.columns[4].cardIds.push(...board.columns[0].cardIds);
+    board.columns[0].cardIds = [];
+  }, 2);
+  respond("POST /api/chat", chat.handler);
+  respond("PUT /api/board", save.handler);
+  respond("GET /api/board", () => Response.json(assistantBoard));
+  await renderWorkspace();
+
+  await ask("Finish the Backlog");
+  fireEvent.change(backlogTitle(), { target: { value: "Ideas" } });
+  await act(async () => save.resolve(new Response(null, { status: 409 })));
+  await screen.findByText(/The board changed before your last edit was saved/);
+  await act(async () => chat.resolve(Response.json({ reply: "Done.", board: assistantBoard })));
+
+  expect(screen.getByText(/The board changed before your last edit was saved/)).toBeVisible();
+  expect(column("col-done").getByTestId("card-card-1")).toBeVisible();
+  expect(routeCount("PUT /api/board")).toBe(1);
+});
+
+it("saves only the fields the user changed when the assistant edited the card meanwhile", async () => {
+  const assistantBoard = boardWith((board) => {
+    board.cards["card-3"].details = "Details from the assistant.";
+  }, 2);
+  respond("POST /api/chat", () => Response.json({ reply: "Updated.", board: assistantBoard }));
+  respond("PUT /api/board", () => Response.json(boardWith((board) => {
+    board.cards["card-3"] = { id: "card-3", title: "Renamed by the user", details: "Details from the assistant." };
+  }, 3)));
+  await renderWorkspace();
+  const card = within(screen.getByTestId("card-card-3"));
+
+  await userEvent.click(card.getByRole("button", { name: /^Edit / }));
+  await ask("Update the analytics card details");
+  await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Updated."));
+  await userEvent.clear(card.getByLabelText("Card title"));
+  await userEvent.type(card.getByLabelText("Card title"), "Renamed by the user");
+  await userEvent.click(card.getByRole("button", { name: "Save changes" }));
+
+  await waitFor(() => expect(routeCount("PUT /api/board")).toBe(1));
+  const { board } = requests.at(-1)?.body as { board: typeof seed };
+  expect(board.cards["card-3"]).toEqual({
+    id: "card-3",
+    title: "Renamed by the user",
+    details: "Details from the assistant.",
+  });
+});
+
+it("does not save a card edit that changes nothing", async () => {
+  await renderWorkspace();
+  const card = within(screen.getByTestId("card-card-3"));
+
+  await userEvent.click(card.getByRole("button", { name: /^Edit / }));
+  await userEvent.click(card.getByRole("button", { name: "Save changes" }));
+
+  expect(card.getByRole("heading")).toHaveTextContent("Prototype analytics view");
+  expect(routeCount("PUT /api/board")).toBe(0);
 });
 
 it("keeps the user's edit when the assistant's changes conflict", async () => {
@@ -200,11 +261,18 @@ it("shows assistant errors and keeps the message for another try", async () => {
   expect(within(screen.getByRole("log")).queryAllByRole("listitem")).toHaveLength(0);
 });
 
-it("returns to sign-in when the session expires during a chat", async () => {
+it("hands the unsent message back when the session expires during a chat", async () => {
   respond("POST /api/chat", () => new Response(null, { status: 401 }));
   await renderWorkspace();
 
   await ask("Hello");
 
-  await waitFor(() => expect(expired).toHaveBeenCalledOnce());
+  await waitFor(() => expect(expired).toHaveBeenCalledExactlyOnceWith("Hello"));
+});
+
+it("starts with a message handed back from an expired session", async () => {
+  render(<BoardWorkspace onSessionExpired={expired} renderSessionControls={() => null} unsentMessage="Hello" />);
+  await screen.findByTestId("column-col-backlog");
+
+  expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Hello");
 });

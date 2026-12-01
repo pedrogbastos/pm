@@ -94,6 +94,19 @@ test("clears the conversation on sign-out", async ({ page }) => {
   await expect(sidebar(page).getByRole("log")).toBeEmpty();
 });
 
+test("keeps an unsent message through an expired session", async ({ page }) => {
+  await openBoard(page);
+  await page.route("**/api/chat", (route) => route.fulfill({ status: 401, json: { detail: "Sign in to continue." } }));
+
+  await ask(page, "Move card 1 to Done");
+  await expect(page.getByText("Your session expired. Sign in again.")).toBeVisible();
+  await page.getByLabel("Username").fill("user");
+  await page.getByLabel("Password").fill("password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(sidebar(page).getByRole("textbox", { name: "Message" })).toHaveValue("Move card 1 to Done");
+});
+
 test("can be used with the keyboard", async ({ page }) => {
   await openBoard(page);
   await page.route("**/api/chat", (route) => route.fulfill({ json: { reply: "Sent from the keyboard.", board: null } }));

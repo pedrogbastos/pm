@@ -9,8 +9,9 @@ type Snapshot = { revision: number; board: BoardData };
 
 type ChatSidebarProps = {
   canSend: boolean;
+  initialDraft: string;
   onBoardSaved: (snapshot: Snapshot) => void;
-  onSessionExpired: () => void;
+  onSessionExpired: (unsentMessage: string) => void;
 };
 
 async function errorMessage(response: Response) {
@@ -23,9 +24,9 @@ async function errorMessage(response: Response) {
   return "The assistant could not answer. Try again.";
 }
 
-export function ChatSidebar({ canSend, onBoardSaved, onSessionExpired }: ChatSidebarProps) {
+export function ChatSidebar({ canSend, initialDraft, onBoardSaved, onSessionExpired }: ChatSidebarProps) {
   const [history, setHistory] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -44,7 +45,7 @@ export function ChatSidebar({ canSend, onBoardSaved, onSessionExpired }: ChatSid
         body: JSON.stringify({ message, history }),
       });
       if (response.status === 401) {
-        onSessionExpired();
+        onSessionExpired(message);
         return;
       }
       if (!response.ok) {

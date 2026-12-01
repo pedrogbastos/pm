@@ -66,7 +66,10 @@ def chat(
         raise AIError(f"{provider.name} returned HTTP {error.response.status_code}: {error.response.text}") from None
     except httpx2.RequestError:
         raise AIError(f"Could not reach {provider.name} at {provider.base_url}.") from None
-    return response.json()["choices"][0]["message"]["content"]
+    try:
+        return response.json()["choices"][0]["message"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise AIError(f"{provider.name} returned an unexpected response.") from None
 
 
 if __name__ == "__main__":

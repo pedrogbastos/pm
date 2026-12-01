@@ -194,7 +194,7 @@ test("loads the newer server version after a stale save", async ({ page }) => {
   await title.fill("Stale change");
 
   expect((await saved).status()).toBe(409);
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/The board changed elsewhere/);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/The board changed before your last edit was saved/);
   await expect(title).toHaveValue("Saved in another tab");
 });
 

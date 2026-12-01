@@ -37,11 +37,12 @@ function isExpiredSession(error: unknown) {
 }
 
 type BoardWorkspaceProps = {
-  onSessionExpired: () => void;
+  onSessionExpired: (unsentMessage?: string) => void;
   renderSessionControls: (saving: boolean) => ReactNode;
+  unsentMessage?: string;
 };
 
-export function BoardWorkspace({ onSessionExpired, renderSessionControls }: BoardWorkspaceProps) {
+export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsentMessage = "" }: BoardWorkspaceProps) {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -100,7 +101,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls }: Boar
       setBoard(null);
       const conflict = error instanceof BoardRequestError && error.status === 409;
       await loadBoard(signal, conflict
-        ? "The board changed elsewhere. The latest version was loaded."
+        ? "The board changed before your last edit was saved, for example by the assistant. Your edit was not kept, and the latest board was loaded."
         : "Could not confirm the save. The board was reloaded from the server.");
     } finally {
       state.running = false;
@@ -129,10 +130,11 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls }: Boar
     const state = queue.current;
     // A pending user save is based on an older revision. Its 409 reloads the board, chat changes included.
     if (!state || state.running || state.draft !== state.confirmed.board) return;
+    // A reply that arrives after that reload is not newer than the loaded board.
+    if (snapshot.revision <= state.confirmed.revision) return;
     state.confirmed = snapshot;
     state.draft = snapshot.board;
     setBoard(snapshot.board);
-    setMessage("");
   }
 
   const sessionControls = renderSessionControls(saving);
@@ -175,7 +177,12 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls }: Boar
           </div>
         }
       />
-      <ChatSidebar canSend={!saving} onBoardSaved={applySavedBoard} onSessionExpired={onSessionExpired} />
+      <ChatSidebar
+        canSend={!saving}
+        initialDraft={unsentMessage}
+        onBoardSaved={applySavedBoard}
+        onSessionExpired={onSessionExpired}
+      />
     </div>
   );
 }

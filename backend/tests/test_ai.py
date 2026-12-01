@@ -117,6 +117,19 @@ def test_missing_model_reports_the_provider_error():
         chat(question, transport=transport)
 
 
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx2.Response(200, json={"error": {"message": "Provider returned error"}}),
+        httpx2.Response(200, json={"choices": []}),
+        httpx2.Response(200, text="<html>Bad gateway</html>"),
+    ],
+)
+def test_unexpected_response_body_is_reported(response):
+    with pytest.raises(AIError, match="Ollama returned an unexpected response"):
+        chat(question, transport=httpx2.MockTransport(lambda request: response))
+
+
 def test_provider_errors_do_not_include_the_key(monkeypatch):
     monkeypatch.setenv("AI_PROVIDER", "openrouter")
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
