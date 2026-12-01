@@ -1,12 +1,29 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import seed from "../../backend/seed-board.json";
 
 async function openBoard(page: Page) {
   const login = await page.request.post("/api/auth/login", {
     data: { username: "user", password: "password" },
   });
   expect(login.status()).toBe(204);
+  const current = await page.request.get("/api/board");
+  expect(current.ok()).toBe(true);
+  const { revision } = await current.json();
+  const reset = await page.request.put("/api/board", { data: { revision, board: seed } });
+  expect(reset.ok()).toBe(true);
   await page.goto("/");
   await expect(page.getByTestId("column-col-backlog")).toBeVisible();
+}
+
+function waitForSave(page: Page) {
+  return page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/board" && response.request().method() === "PUT"
+  );
+}
+
+async function reloadAfterSave(page: Page, saved: ReturnType<typeof waitForSave>) {
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
 }
 
 async function dragCard(page: Page, card: Locator, target: Locator) {
@@ -38,7 +55,9 @@ test("adds a card to a column", async ({ page }) => {
   await firstColumn.getByRole("button", { name: /add a card/i }).click();
   await firstColumn.getByPlaceholder("Card title").fill("Playwright card");
   await firstColumn.getByPlaceholder("Details").fill("Added via e2e.");
+  const saved = waitForSave(page);
   await firstColumn.getByRole("button", { name: /add card/i }).click();
+  await reloadAfterSave(page, saved);
   await expect(firstColumn.getByText("Playwright card")).toBeVisible();
 });
 
@@ -46,7 +65,9 @@ test("moves a card between columns", async ({ page }) => {
   await openBoard(page);
   const card = page.getByTestId("card-card-1");
   const targetColumn = page.getByTestId("column-col-review");
+  const saved = waitForSave(page);
   await dragCard(page, card, targetColumn.getByTestId("card-card-6"));
+  await reloadAfterSave(page, saved);
   await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
 });
 
@@ -54,7 +75,9 @@ for (const [label, id] of [["Discovery", "discovery"], ["Review", "review"]]) {
   test(`moves a card by dropping on the ${label} label`, async ({ page }) => {
     await page.setViewportSize({ width: 1536, height: 900 });
     await openBoard(page);
+    const saved = waitForSave(page);
     await dragCard(page, page.getByTestId("card-card-1"), page.getByText(label, { exact: true }));
+    await reloadAfterSave(page, saved);
     const targetColumn = page.getByTestId(`column-col-${id}`);
     await expect(targetColumn.getByRole("article").last())
       .toHaveAttribute("data-testid", "card-card-1");
@@ -64,7 +87,9 @@ for (const [label, id] of [["Discovery", "discovery"], ["Review", "review"]]) {
 test("reorders cards within a column", async ({ page }) => {
   await openBoard(page);
   const column = page.getByTestId("column-col-backlog");
+  const saved = waitForSave(page);
   await dragCard(page, column.getByTestId("card-card-1"), column.getByTestId("card-card-2"));
+  await reloadAfterSave(page, saved);
   await expect(column.getByRole("article").first()).toHaveAttribute("data-testid", "card-card-2");
 });
 
@@ -90,7 +115,9 @@ test.describe("touch drag", () => {
       const y = Math.round(start + (end - start) * step / 12);
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] });
     }
+    const saved = waitForSave(page);
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await reloadAfterSave(page, saved);
 
     await expect(column.getByRole("article").first()).toHaveAttribute("data-testid", "card-card-2");
   });
@@ -99,7 +126,9 @@ test.describe("touch drag", () => {
 test("renames a column", async ({ page }) => {
   await openBoard(page);
   const title = page.getByTestId("column-col-backlog").getByRole("textbox", { name: "Column title" });
+  const saved = waitForSave(page);
   await title.fill("Ideas");
+  await reloadAfterSave(page, saved);
   await expect(title).toHaveValue("Ideas");
   await expect(page.getByText("Ideas", { exact: true })).toBeVisible();
 });
@@ -107,7 +136,10 @@ test("renames a column", async ({ page }) => {
 test("deletes a card", async ({ page }) => {
   await openBoard(page);
   const card = page.getByTestId("card-card-1");
+  const saved = waitForSave(page);
   await card.getByRole("button", { name: "Delete Align roadmap themes" }).click();
+  await reloadAfterSave(page, saved);
+  await expect(page.getByTestId("column-col-backlog")).toBeVisible();
   await expect(card).toHaveCount(0);
 });
 
@@ -128,9 +160,53 @@ test("cancels a draft and saves later card edits", async ({ page }) => {
   await expect(details).toHaveValue("Draft quarterly themes with impact statements and metrics.");
   await title.fill("Updated roadmap");
   await details.fill("Review with the team.");
+  const saved = waitForSave(page);
   await card.getByRole("button", { name: "Save changes" }).click();
+  await reloadAfterSave(page, saved);
   await expect(card.getByRole("heading", { name: "Updated roadmap" })).toBeVisible();
   await expect(card.getByText("Review with the team.")).toBeVisible();
+});
+
+test("reconciles an unsuccessful save with the server", async ({ page }) => {
+  await openBoard(page);
+  await page.route("**/api/board", async (route) => {
+    if (route.request().method() === "PUT") {
+      await route.fulfill({ status: 500 });
+    } else {
+      await route.continue();
+    }
+  });
+  const title = page.getByTestId("column-col-backlog").getByRole("textbox", { name: "Column title" });
+  await title.fill("Unsaved");
+
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/Could not confirm the save/);
+  await expect(title).toHaveValue("Backlog");
+});
+
+test("loads the newer server version after a stale save", async ({ page }) => {
+  await openBoard(page);
+  const latest = await (await page.request.get("/api/board")).json();
+  latest.board.columns[0].title = "Saved in another tab";
+  expect((await page.request.put("/api/board", { data: latest })).ok()).toBe(true);
+
+  const title = page.getByTestId("column-col-backlog").getByRole("textbox", { name: "Column title" });
+  const saved = waitForSave(page);
+  await title.fill("Stale change");
+
+  expect((await saved).status()).toBe(409);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(/The board changed elsewhere/);
+  await expect(title).toHaveValue("Saved in another tab");
+});
+
+test("returns to sign-in when the session expires during a save", async ({ page }) => {
+  await openBoard(page);
+  expect((await page.request.post("/api/auth/logout")).ok()).toBe(true);
+  await page.getByTestId("column-col-backlog").getByRole("textbox", { name: "Column title" })
+    .fill("Expired session");
+
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("Your session expired. Sign in again.");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByTestId("column-col-backlog")).toHaveCount(0);
 });
 
 test("requires sign-in and keeps the session until sign-out", async ({ page }) => {

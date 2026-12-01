@@ -77,10 +77,12 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 
 ## Part 7. Persistent frontend
 
-- [ ] Load the board from the authenticated API and send mutations for column renames, card creation, edits, deletion, and moves. Keep the existing board components and movement behavior.
-- [ ] Handle loading, failed saves, stale writes, and expired sessions. Reconcile the UI with the saved board after a write or conflict so the interface reflects the current server state.
+- [x] Load the board from the authenticated API and send mutations for column renames, card creation, edits, deletion, and moves. Keep the existing board components and movement behavior.
+- [x] Handle loading, failed saves, stale writes, and expired sessions. Reconcile the UI with the saved board after a write or conflict so the interface reflects the current server state.
 
 **Tests.** Cover load, save, and error states in frontend tests. In Playwright against Docker, exercise every mutation and check the result after refresh. Restart the container and verify that the same board is still available. Exercise a failed save and a stale write.
+
+**Results.** Lint, the Docker build, all 11 frontend unit tests, 28 backend tests, and 15 Docker browser tests passed. Browser tests verified every mutation after refresh and covered failed saves, stale revisions, and expired sessions. A separate browser check verified that a rename survived replacing the container and signing in again with the same test volume.
 
 **Done when.** Board changes survive refresh and container restart, and failed saves produce visible feedback without leaving the UI out of sync.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -16,7 +16,7 @@ import {
 import clsx from "clsx";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
-import { createId, initialData, moveCard, type BoardData, type Column } from "@/lib/kanban";
+import { createId, moveCard, type BoardData, type Column } from "@/lib/kanban";
 
 function ColumnDropLabel({ column }: { column: Column }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -38,8 +38,13 @@ function ColumnDropLabel({ column }: { column: Column }) {
   );
 }
 
-export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }) => {
-  const [board, setBoard] = useState<BoardData>(() => initialData);
+type KanbanBoardProps = {
+  board: BoardData;
+  onChange: (update: (board: BoardData) => BoardData) => void;
+  sessionControls?: ReactNode;
+};
+
+export const KanbanBoard = ({ board, onChange, sessionControls }: KanbanBoardProps) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -50,8 +55,6 @@ export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }
       activationConstraint: { delay: 250, tolerance: 8 },
     })
   );
-
-  const cardsById = useMemo(() => board.cards, [board.cards]);
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
@@ -66,14 +69,14 @@ export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }
     }
 
     const destinationId = over.data.current?.dropColumnId ?? over.id;
-    setBoard((prev) => ({
-      ...prev,
-      columns: moveCard(prev.columns, String(active.id), String(destinationId)),
-    }));
+    onChange((prev) => {
+      const columns = moveCard(prev.columns, String(active.id), String(destinationId));
+      return columns === prev.columns ? prev : { ...prev, columns };
+    });
   };
 
   const handleRenameColumn = (columnId: string, title: string) => {
-    setBoard((prev) => ({
+    onChange((prev) => ({
       ...prev,
       columns: prev.columns.map((column) =>
         column.id === columnId ? { ...column, title } : column
@@ -83,7 +86,7 @@ export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }
 
   const handleAddCard = (columnId: string, title: string, details: string) => {
     const id = createId("card");
-    setBoard((prev) => ({
+    onChange((prev) => ({
       ...prev,
       cards: {
         ...prev.cards,
@@ -98,7 +101,7 @@ export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }
   };
 
   const handleEditCard = (cardId: string, title: string, details: string) => {
-    setBoard((prev) => ({
+    onChange((prev) => ({
       ...prev,
       cards: {
         ...prev.cards,
@@ -108,7 +111,7 @@ export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }
   };
 
   const handleDeleteCard = (columnId: string, cardId: string) => {
-    setBoard((prev) => {
+    onChange((prev) => {
       return {
         ...prev,
         cards: Object.fromEntries(
@@ -126,7 +129,7 @@ export const KanbanBoard = ({ sessionControls }: { sessionControls?: ReactNode }
     });
   };
 
-  const activeCard = activeCardId ? cardsById[activeCardId] : null;
+  const activeCard = activeCardId ? board.cards[activeCardId] : null;
 
   return (
     <div className="relative overflow-hidden">

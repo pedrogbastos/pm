@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { KanbanBoard } from "@/components/KanbanBoard";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { BoardWorkspace } from "@/components/BoardWorkspace";
 
 type SessionStatus = "checking" | "unavailable" | "signedOut" | "signedIn";
 
@@ -15,6 +15,10 @@ export function BoardSession() {
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const sessionExpired = useCallback(() => {
+    setError("Your session expired. Sign in again.");
+    setStatus("signedOut");
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,15 +88,16 @@ export function BoardSession() {
 
   if (status === "signedIn") {
     return (
-      <KanbanBoard
-        sessionControls={
+      <BoardWorkspace
+        onSessionExpired={sessionExpired}
+        renderSessionControls={(saving) => (
           <div className="self-end text-right">
-            <button type="button" className={actionClass} onClick={signOut} disabled={pending}>
+            <button type="button" className={actionClass} onClick={signOut} disabled={pending || saving}>
               {pending ? "Signing out…" : "Sign out"}
             </button>
             {error && <p role="alert" className="mt-2 text-sm">{error}</p>}
           </div>
-        }
+        )}
       />
     );
   }

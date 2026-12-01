@@ -1,17 +1,24 @@
+import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KanbanBoard } from "@/components/KanbanBoard";
+import seed from "../../../backend/seed-board.json";
+
+function TestBoard() {
+  const [board, setBoard] = useState(seed);
+  return <KanbanBoard board={board} onChange={setBoard} />;
+}
 
 const getFirstColumn = () => screen.getAllByTestId(/column-/i)[0];
 
 describe("KanbanBoard", () => {
   it("renders five columns", () => {
-    render(<KanbanBoard />);
+    render(<TestBoard />);
     expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
   });
 
   it("renames a column", async () => {
-    render(<KanbanBoard />);
+    render(<TestBoard />);
     const column = getFirstColumn();
     const input = within(column).getByLabelText("Column title");
     await userEvent.clear(input);
@@ -20,7 +27,7 @@ describe("KanbanBoard", () => {
   });
 
   it("adds and removes a card", async () => {
-    render(<KanbanBoard />);
+    render(<TestBoard />);
     const column = getFirstColumn();
     const addButton = within(column).getByRole("button", {
       name: /add a card/i,
@@ -45,7 +52,7 @@ describe("KanbanBoard", () => {
   });
 
   it("saves changes to a card title and details", async () => {
-    render(<KanbanBoard />);
+    render(<TestBoard />);
     const user = userEvent.setup();
     const card = within(screen.getByTestId("card-card-1"));
 
