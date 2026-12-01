@@ -55,7 +55,7 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 - [x] Write the [schema proposal](DATABASE.md). Propose a users table and a boards table with a unique user foreign key and one JSON document per board.
 - [x] Describe the JSON shape using the existing columns, ordered card IDs, and card map. Define how to validate the five fixed column IDs and ensure each card appears exactly once.
 - [x] Document first-run initialization, how the demo account gets a board, the database path and Docker mount, and how to identify stale writes when multiple requests edit the same board.
-- [ ] Obtain user sign-off before implementing the schema in Part 6.
+- [x] Obtain user sign-off before implementing the schema in Part 6.
 
 **Verification.** Trace a sample rename, edit, and cross-column move through the proposed document. Check that two sample users can own separate boards and that a second board for the same user violates the proposed uniqueness constraint.
 
@@ -65,11 +65,13 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 
 ## Part 6. Board API
 
-- [ ] Implement the approved schema and initialize a missing database. Create the demo account and its board on first use, then preserve existing data on subsequent starts.
-- [ ] Add authenticated routes to read and save the current user's board. Resolve ownership from the session and share board validation and persistence logic with the future chat endpoint.
-- [ ] Validate the board structure and update it atomically. Implement the stale-write behavior agreed in Part 5.
+- [x] Implement the approved schema and initialize a missing database. Create the demo account and its board on first use, then preserve existing data on subsequent starts.
+- [x] Add authenticated routes to read and save the current user's board. Resolve ownership from the session and share board validation and persistence logic with the future chat endpoint.
+- [x] Validate the board structure and update it atomically. Implement the stale-write behavior agreed in Part 5.
 
 **Tests.** Use temporary SQLite databases to cover initialization, repeat startup, reading and saving, persistence across connections, stable card ordering, invalid documents, stale updates, unsigned requests, and isolation between two user fixtures.
+
+**Results.** All 28 backend tests and 12 browser tests against Docker passed. Two concurrent writes at the same revision produced one success and one HTTP 409. An API smoke test saved a board in a temporary Docker volume and read back the same board and revision after replacing the container. The frontend connects to this API in Part 7.
 
 **Done when.** A signed-in user can read and save their board through the API. Invalid or stale writes leave the saved board intact.
 

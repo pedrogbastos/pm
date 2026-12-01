@@ -20,8 +20,8 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: `uv run --locked python -m uvicorn main:app --host 127.0.0.1 --port ${apiPort}`,
-          cwd: "../backend",
+          command: `uv run --locked --project backend python -m uvicorn backend.main:app --host 127.0.0.1 --port ${apiPort}`,
+          cwd: "..",
           url: `${apiUrl}/api/health`,
         },
         {

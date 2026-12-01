@@ -12,3 +12,6 @@ dev = [
     "httpx2",
     "pytest",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = [".."]

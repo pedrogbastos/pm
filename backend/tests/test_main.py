@@ -1,12 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from main import app, frontend_dir, session_cookie_name
-
-@pytest.fixture
-def client():
-    with TestClient(app) as client:
-        yield client
+from backend.main import frontend_dir, session_cookie_name
 
 
 @pytest.mark.skipif(

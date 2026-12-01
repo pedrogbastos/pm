@@ -3,6 +3,8 @@
 !backend/pyproject.toml
 !backend/uv.lock
 !backend/main.py
+!backend/board.py
+!backend/seed-board.json
 !frontend/
 !frontend/package.json
 !frontend/package-lock.json

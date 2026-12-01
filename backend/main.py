@@ -1,16 +1,39 @@
+from contextlib import asynccontextmanager
+from os import environ
 from pathlib import Path
 from secrets import token_urlsafe
 from typing import Annotated
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-app = FastAPI()
+from backend.board import (
+    BoardNotFound,
+    BoardSnapshot,
+    StaleRevision,
+    initialize_database,
+    read_board,
+    save_board,
+)
+
 frontend_dir = Path(__file__).resolve().parents[1] / "frontend" / "out"
+default_database_path = Path(__file__).resolve().with_name("db.sqlite3")
+demo_username = "user"
 session_cookie_name = "kanban_session"
 SessionCookie = Annotated[str, Cookie(alias=session_cookie_name)]
 sessions: dict[str, str] = {}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database_path = Path(environ.get("DATABASE_PATH", str(default_database_path)))
+    initialize_database(database_path, demo_username)
+    app.state.database_path = database_path
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 class Credentials(BaseModel):
@@ -31,7 +54,7 @@ async def require_user(token: SessionCookie = "") -> str:
 
 @app.post("/api/auth/login", status_code=204)
 async def login(credentials: Credentials, token: SessionCookie = "") -> Response:
-    if credentials.username != "user" or credentials.password != "password":
+    if credentials.username != demo_username or credentials.password != "password":
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
     sessions.pop(token, None)
@@ -59,6 +82,34 @@ async def logout(token: SessionCookie = "") -> Response:
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/board")
+def get_current_board(
+    request: Request,
+    response: Response,
+    username: Annotated[str, Depends(require_user)],
+) -> BoardSnapshot:
+    try:
+        board = read_board(request.app.state.database_path, username)
+    except BoardNotFound:
+        raise HTTPException(status_code=404, detail="Board not found.") from None
+    response.headers["Cache-Control"] = "no-store"
+    return board
+
+
+@app.put("/api/board")
+def replace_current_board(
+    request: Request,
+    snapshot: BoardSnapshot,
+    username: Annotated[str, Depends(require_user)],
+) -> BoardSnapshot:
+    try:
+        return save_board(request.app.state.database_path, username, snapshot)
+    except BoardNotFound:
+        raise HTTPException(status_code=404, detail="Board not found.") from None
+    except StaleRevision:
+        raise HTTPException(status_code=409, detail="Board changed. Refresh and retry.") from None
 
 
 app.mount("/", StaticFiles(directory=frontend_dir, html=True, check_dir=False))

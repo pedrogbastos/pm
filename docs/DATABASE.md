@@ -1,6 +1,6 @@
 # SQLite board design
 
-Proposed for the MVP. Each user has one board. SQLite stores its columns, cards, and card order as a single JSON document.
+Each MVP user has one board. SQLite stores its columns, cards, and card order as a single JSON document.
 
 ## Tables
 
@@ -57,7 +57,7 @@ For example, rename Backlog to Ideas by changing only its title. Edit the roadma
 
 ## First run and restart
 
-At FastAPI startup, open the configured database and initialize the tables and demo user `user` in one transaction. If that user has no board, insert a copy of the full five-column, eight-card demo board at revision 1. Use conflict handling on username and board owner so subsequent startups preserve the stored document and revision. Part 6 will add the initial seed to the backend.
+At FastAPI startup, open the configured database and initialize the tables and demo user `user` in one transaction. If that user has no board, insert the full five-column, eight-card demo from `backend/seed-board.json` at revision 1. Conflict handling on username and board owner preserves the stored document and revision on subsequent startups.
 
 Docker sets `DATABASE_PATH` to `/data/db.sqlite3`. The existing `board-data` volume mounts at `/data` and survives the project's stop and start scripts. Outside Docker, default to `backend/db.sqlite3`, resolved from the backend directory.
 
