@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ChatSidebar } from "@/components/ChatSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import type { BoardData } from "@/lib/kanban";
 
@@ -124,6 +125,16 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls }: Boar
     void savePending(state, signal);
   }
 
+  function applySavedBoard(snapshot: Snapshot) {
+    const state = queue.current;
+    // A pending user save is based on an older revision. Its 409 reloads the board, chat changes included.
+    if (!state || state.running || state.draft !== state.confirmed.board) return;
+    state.confirmed = snapshot;
+    state.draft = snapshot.board;
+    setBoard(snapshot.board);
+    setMessage("");
+  }
+
   const sessionControls = renderSessionControls(saving);
   if (!board) {
     return (
@@ -150,18 +161,21 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls }: Boar
   }
 
   return (
-    <KanbanBoard
-      board={board}
-      onChange={changeBoard}
-      sessionControls={
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            {saving && <p role="status" className="text-sm">Saving changes…</p>}
-            {message && <p role="alert" className="text-sm">{message}</p>}
+    <div className="min-[1400px]:grid min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
+      <KanbanBoard
+        board={board}
+        onChange={changeBoard}
+        sessionControls={
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              {saving && <p role="status" className="text-sm">Saving changes…</p>}
+              {message && <p role="alert" className="text-sm">{message}</p>}
+            </div>
+            {sessionControls}
           </div>
-          {sessionControls}
-        </div>
-      }
-    />
+        }
+      />
+      <ChatSidebar canSend={!saving} onBoardSaved={applySavedBoard} onSessionExpired={onSessionExpired} />
+    </div>
   );
 }

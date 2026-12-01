@@ -74,4 +74,4 @@ RETURNING revision;
 
 Commit before returning the new revision and saved board. If no row matches because another write advanced the revision, return HTTP 409. The client can fetch the latest board. For example, if two tabs both read revision 1, the first save succeeds at revision 2 and a save from the other tab with revision 1 leaves the board at revision 2. [SQLite RETURNING](https://www.sqlite.org/lang_returning.html)
 
-For AI changes, read the board and revision before calling OpenRouter. Apply the proposed batch in memory, validate the resulting board, and use the same conditional update. A batch that loses a race with a user edit is discarded and the API reports the conflict. The database connection and transaction can be closed while waiting for OpenRouter.
+For AI changes, read the board and revision before calling the AI provider. Apply the proposed batch in memory, validate the resulting board, and use the same conditional update. A batch that loses a race with a user edit is discarded and the API reports the conflict. The database connection and transaction can be closed while waiting for the provider.

@@ -18,7 +18,7 @@ WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --locked --no-dev
 
-COPY backend/main.py backend/board.py backend/seed-board.json ./backend/
+COPY backend/main.py backend/board.py backend/ai.py backend/assistant.py backend/seed-board.json ./backend/
 COPY --from=frontend-build /app/frontend/out ./frontend/out
 
 CMD ["/app/.venv/bin/uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

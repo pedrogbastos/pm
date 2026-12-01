@@ -8,6 +8,8 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from backend.ai import AIError
+from backend.assistant import ChatReply, ChatRequest, InvalidChange, answer
 from backend.board import (
     BoardNotFound,
     BoardSnapshot,
@@ -110,6 +112,25 @@ def replace_current_board(
         raise HTTPException(status_code=404, detail="Board not found.") from None
     except StaleRevision:
         raise HTTPException(status_code=409, detail="Board changed. Refresh and retry.") from None
+
+
+@app.post("/api/chat")
+def chat_with_assistant(
+    request: Request,
+    chat_request: ChatRequest,
+    username: Annotated[str, Depends(require_user)],
+) -> ChatReply:
+    try:
+        return answer(request.app.state.database_path, username, chat_request)
+    except BoardNotFound:
+        raise HTTPException(status_code=404, detail="Board not found.") from None
+    except StaleRevision:
+        raise HTTPException(
+            status_code=409,
+            detail="The board changed while the assistant was working. Its changes were not applied.",
+        ) from None
+    except (AIError, InvalidChange) as error:
+        raise HTTPException(status_code=502, detail=str(error)) from None
 
 
 app.mount("/", StaticFiles(directory=frontend_dir, html=True, check_dir=False))
