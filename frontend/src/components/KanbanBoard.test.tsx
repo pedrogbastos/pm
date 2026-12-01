@@ -43,4 +43,30 @@ describe("KanbanBoard", () => {
 
     expect(within(column).queryByText("New card")).not.toBeInTheDocument();
   });
+
+  it("saves changes to a card title and details", async () => {
+    render(<KanbanBoard />);
+    const user = userEvent.setup();
+    const card = within(screen.getByTestId("card-card-1"));
+
+    await user.click(card.getByRole("button", { name: /edit align roadmap themes/i }));
+    const title = card.getByRole("textbox", { name: "Card title" });
+    const details = card.getByRole("textbox", { name: "Details" });
+    expect(title).toHaveValue("Align roadmap themes");
+    expect(details).toHaveValue("Draft quarterly themes with impact statements and metrics.");
+
+    await user.clear(title);
+    await user.type(title, "   ");
+    await user.click(card.getByRole("button", { name: "Save changes" }));
+    expect(title).toBeInTheDocument();
+
+    await user.clear(title);
+    await user.type(title, "Updated roadmap");
+    await user.clear(details);
+    await user.type(details, "Review with the team.");
+    await user.click(card.getByRole("button", { name: "Save changes" }));
+
+    expect(card.getByRole("heading", { name: "Updated roadmap" })).toBeVisible();
+    expect(card.getByText("Review with the team.")).toBeVisible();
+  });
 });

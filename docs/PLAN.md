@@ -1,37 +1,111 @@
-# High level steps for project
+# Project Management MVP plan
 
-Part 1: Plan
+The local MVP runs in one Docker container. FastAPI serves the static Next.js app and its same-origin API. The demo account uses `user` and `password`. Each user owns one board, stored as a JSON document in SQLite. The sign-in session gates board and chat APIs. OpenRouter uses `openai/gpt-oss-120b`. Keep the five existing columns and the project palette.
 
-Enrich this document to plan out each of these parts in detail, with substeps listed out as a checklist to be checked off by the agent, and with tests and success critieria for each. Also create an AGENTS.md file inside the frontend directory that describes the existing code there. Ensure the user checks and approves the plan.
+## Part 1. Plan
 
-Part 2: Scaffolding
+- [x] Review the root, backend, and scripts guidance and inspect the frontend source and test configuration.
+- [x] Document the existing frontend in `frontend/AGENTS.md`.
+- [x] Break the work into checklists with verification and success criteria for each part.
+- [x] Obtain user approval before starting Part 2.
 
-Set up the Docker infrastructure, the backend in backend/ with FastAPI, and write the start and stop scripts in the scripts/ directory. This should serve example static HTML to confirm that a 'hello world' example works running locally and also make an API call.
+**Verification.** Compare the frontend guide with the source and package scripts. Check that the plan covers the root requirements, including card editing, production static serving, and both approval points. Review the documentation diff for whitespace errors and scope.
 
-Part 3: Add in Frontend
+**Done when.** Both documents are ready and the user has approved the detailed plan.
 
-Now update so that the frontend is statically built and served, so that the app has the demo Kanban board displayed at /. Comprehensive unit and integration tests.
+## Part 2. Scaffolding
 
-Part 4: Add in a fake user sign in experience
+- [x] Create the FastAPI app under `backend/` with a minimal static page at `/` and a JSON health endpoint at `/api/health`.
+- [x] Set up the Python project and dependency lock with `uv`. Build a Docker image that starts FastAPI and publishes the local service on a loopback host port.
+- [x] Add PowerShell start and stop scripts for Windows and shell equivalents for macOS and Linux. Configure a persistent mount for the future SQLite file. Pass configuration at runtime and keep the OpenRouter key out of the image and browser bundle.
+- [x] Update `backend/AGENTS.md` and document the start and stop commands in the README.
 
-Now update so that on first hitting /, you need to log in with dummy credentials ("user", "password") in order to see the Kanban, and you can log out. Comprehensive tests.
+**Tests.** Use FastAPI's test client to check the HTML and health responses. Build and start the container, open the static page, and verify it can call `/api/health`. Stop and restart it. Verify the script pair on each supported OS where a runner is available and record any platform checks still outstanding.
 
-Part 5: Database modeling
+**Results.** Both backend tests passed. Chrome loaded the page from Docker and showed the successful API response. PowerShell and Git Bash on Windows each started and stopped the Linux container, and the named volume survived the restart. Native macOS and Linux host checks remain open.
 
-Now propose a database schema for the Kanban, saving it as JSON. Document the database approach in docs/ and get user sign off.
+**Done when.** The Docker image boots locally, serves HTML and JSON on the same origin, and the OS-specific scripts start and stop the app.
 
-Part 6: Backend
+## Part 3. Serve the frontend
 
-Now add API routes to allow the backend to read and change the Kanban for a given user; test this thoroughly with backend unit tests. The database should be created if it doesn't exist.
+- [x] Configure Next.js for static export. Add a Node build stage using the frontend lockfile and copy the exported files into the FastAPI runtime image.
+- [x] Serve the exported page at `/` and its assets at their generated paths. Keep API routes reachable. Verify that the build can obtain the fonts currently loaded through `next/font/google`.
+- [x] Preserve the existing five-column demo, including renaming, card creation and deletion, and drag-and-drop ordering. Add editing for card titles and details, with save and cancel.
+- [x] Keep the existing Vitest and Playwright coverage. Add a way to run browser tests against the Docker-served export.
 
-Part 7: Frontend + Backend
+**Tests.** Run lint, Vitest, the static build, and Playwright against the production container. Cover board rendering, column renaming, creating and deleting cards, editing and canceling, and dragging within and between columns. Check that CSS and JavaScript assets load and the health endpoint still responds.
 
-Now have the frontend actually use the backend API, so that the app is a proper persistent Kanban board. Test very throughly.
+**Results.** Lint and the local and Docker static builds passed. Seven Vitest tests, two FastAPI tests, and all eight Playwright tests against Docker passed. Chrome fetched the CSS, JavaScript, and font files from FastAPI. Seven browser tests also passed against the development server. The static asset and API case runs only against Docker.
 
-Part 8: AI connectivity
+**Done when.** FastAPI serves the interactive board at `/` from the Docker image and all local board interactions work in a browser.
 
-Now allow the backend to make an AI call via OpenRouter. Test connectivity with a simple "2+2" test and ensure the AI call is working.
+## Part 4. Demo sign-in
 
-Part 9: Now extend the backend call so that it always calls the AI with the JSON of the Kanban board, plus the user's question (and conversation history). The AI should respond with Structured Outputs that includes the response to the user and optionaly an update to the Kanban. Test thoroughly.
+- [x] Implement login, session lookup, and logout in FastAPI for the agreed demo credentials. Use an HTTP-only session cookie and expose a shared session dependency for board and chat APIs.
+- [x] At `/`, check the session before rendering the board. Show the sign-in form for signed-out users, report rejected sign-ins, and clear the board from view on logout.
 
-Part 10: Now add a beautiful sidebar widget to the UI supporting full AI chat, and allowing the LLM (as it determines) to update the Kanban based on its Structured Outputs. If the AI updates the Kanban, then the UI should refresh automatically.
+**Tests.** Cover valid and invalid credentials, absent or invalid sessions, and logout in backend tests. In Playwright, check the signed-out landing screen, failed and successful login, refresh while signed in, and logout followed by refresh.
+
+**Results.** Lint and the static build passed. Eight backend tests, seven frontend unit tests, and all nine browser tests against Docker passed. The browser verified that the session cookie is HTTP-only, survives page refresh, and is cleared by logout. Eight browser tests also passed in development. The Docker-specific case was skipped there as expected.
+
+**Done when.** The board appears after a successful sign-in, remains available on refresh during the session, and disappears on logout.
+
+## Part 5. SQLite design
+
+- [x] Write the [schema proposal](DATABASE.md). Propose a users table and a boards table with a unique user foreign key and one JSON document per board.
+- [x] Describe the JSON shape using the existing columns, ordered card IDs, and card map. Define how to validate the five fixed column IDs and ensure each card appears exactly once.
+- [x] Document first-run initialization, how the demo account gets a board, the database path and Docker mount, and how to identify stale writes when multiple requests edit the same board.
+- [ ] Obtain user sign-off before implementing the schema in Part 6.
+
+**Verification.** Trace a sample rename, edit, and cross-column move through the proposed document. Check that two sample users can own separate boards and that a second board for the same user violates the proposed uniqueness constraint.
+
+**Results.** Ran the proposed SQL and sample JSON against temporary databases using SQLite on Windows and inside the Docker image. Verified the rename, edit, move, per-user ownership, and repeat initialization. SQLite rejected duplicate ownership, an unknown owner, and malformed JSON. A stale write left the saved document and revision intact.
+
+**Done when.** The schema and storage behavior are documented and the user has approved them.
+
+## Part 6. Board API
+
+- [ ] Implement the approved schema and initialize a missing database. Create the demo account and its board on first use, then preserve existing data on subsequent starts.
+- [ ] Add authenticated routes to read and save the current user's board. Resolve ownership from the session and share board validation and persistence logic with the future chat endpoint.
+- [ ] Validate the board structure and update it atomically. Implement the stale-write behavior agreed in Part 5.
+
+**Tests.** Use temporary SQLite databases to cover initialization, repeat startup, reading and saving, persistence across connections, stable card ordering, invalid documents, stale updates, unsigned requests, and isolation between two user fixtures.
+
+**Done when.** A signed-in user can read and save their board through the API. Invalid or stale writes leave the saved board intact.
+
+## Part 7. Persistent frontend
+
+- [ ] Load the board from the authenticated API and send mutations for column renames, card creation, edits, deletion, and moves. Keep the existing board components and movement behavior.
+- [ ] Handle loading, failed saves, stale writes, and expired sessions. Reconcile the UI with the saved board after a write or conflict so the interface reflects the current server state.
+
+**Tests.** Cover load, save, and error states in frontend tests. In Playwright against Docker, exercise every mutation and check the result after refresh. Restart the container and verify that the same board is still available. Exercise a failed save and a stale write.
+
+**Done when.** Board changes survive refresh and container restart, and failed saves produce visible feedback without leaving the UI out of sync.
+
+## Part 8. OpenRouter connectivity
+
+- [ ] Add a server-side OpenRouter client using `OPENROUTER_API_KEY` from the root `.env` and the specified model. Check the current provider documentation for the required request format and model capabilities.
+- [ ] Handle missing configuration, timeouts, and provider errors without logging credentials. Keep the live check separate from automated tests.
+
+**Tests.** Mock the provider to check the outgoing request and error handling. From the local Docker runtime, run a live smoke check with `2+2` and verify the response is `4`.
+
+**Done when.** The container can make a successful live call with the configured model and the key stays on the server.
+
+## Part 9. Board-aware chat API
+
+- [ ] Add an authenticated chat endpoint. Send the latest persisted board JSON, the user's question, and conversation history to OpenRouter on each request.
+- [ ] Define a Structured Outputs schema for a user-facing reply and optional card changes. Support creating, editing, and moving one or more cards, with stable IDs for existing cards and columns.
+- [ ] Validate the proposed changes against the board, apply a valid batch in one transaction through the shared persistence layer, and detect edits made while the AI request was running. Return the reply and the saved board when it changes.
+
+**Tests.** Mock a reply with no changes, each supported operation, and a batch that updates several cards. Check prompt inputs, malformed output, unknown IDs, an invalid operation within a batch, concurrent edits, provider failures, and unsigned requests. Verify with a live call that the configured model returns data conforming to the schema.
+
+**Done when.** Chat can answer from the current board and persist supported card changes. Failed batches leave the board intact.
+
+## Part 10. AI sidebar
+
+- [ ] Add a responsive chat sidebar with the existing palette. Show the conversation, message input, pending replies, and errors. Keep the draft and history in the current signed-in view and clear them on logout.
+- [ ] Send messages and history to the chat API. Update the displayed board from the saved API response as soon as the assistant changes it.
+
+**Tests.** Cover sending, pending and error states, and applying a returned board in frontend tests. In Playwright, verify a read-only reply, an immediate board refresh after a multi-card change, persistence after browser refresh, logout, and keyboard use of the sidebar. Check the layout at desktop and narrow widths. Run a live smoke test for one board question and one multi-card change.
+
+**Done when.** A signed-in user can chat alongside the board, see the requested card changes immediately, and find them after refresh.
