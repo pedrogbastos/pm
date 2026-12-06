@@ -45,6 +45,14 @@ Ordered by priority.
 
 **Fix.** Bump `next` and `eslint-config-next` to `16.5.0`, run `npm audit fix` for the transitive packages, then rerun lint, unit tests, the static build and Playwright. The same pass can take the in-range minor updates: React 19.3, Tailwind 4.3, Playwright 1.65, FastAPI 0.165.2 and httpx2 2.18. Leave major bumps (Vitest 5, ESLint 10, TypeScript 7, jsdom 31) for a separate change.
 
+**Status: done.** Next.js and `eslint-config-next` are at 16.5.0 and React is at 19.3.1. `npm update` applied the in-range updates, including Tailwind 4.3.5, Playwright 1.65.2 and Vitest 3.2.7. FastAPI 0.165.2 and httpx2 2.18.0 are in `uv.lock`. `npm audit --omit=dev` now reports 0 vulnerabilities. Seven dev-only findings remain in the Vitest 3 dependency chain. Only Vitest 5, a major upgrade, fixes them.
+
+The upgrade caused two breakages, both fixed:
+- `eslint-plugin-react-hooks` 7.1.1 flags `loadBoard` under `set-state-in-effect`. The rule follows calls through `useCallback` and ignores `await`. `loadBoard` now sets state in the request's `.then` callbacks, which is the pattern the rule accepts.
+- Next.js 16.5's build type-checks test files, so item 4 had to be fixed in the same change.
+
+Lint, the type check, the static build, the Docker image build, 58 backend tests (the static serving test included), 24 unit tests and 24 Playwright tests passed, with 1 Docker-only test skipped.
+
 ### 3. Chat history and provider errors are unbounded (robustness, medium)
 
 **Where.** `frontend/src/components/ChatSidebar.tsx:45`, `backend/assistant.py:112-116` and `backend/ai.py:66`.
@@ -59,6 +67,8 @@ Ordered by priority.
 `npx tsc --noEmit` reports 102 errors, all of the form "Cannot find name 'it' / 'expect' / 'vi'". Vitest runs with `globals: true`, but the type declaration references `vitest` instead of `vitest/globals`. Lint and the build do not type-check tests, so type errors in tests go unnoticed and editors show red squiggles.
 
 **Fix.** Change the first line of `src/test/vitest.d.ts` to `/// <reference types="vitest/globals" />`, confirm `npx tsc --noEmit` is clean, and consider adding a `typecheck` script.
+
+**Status: done, as part of item 2.** The reference now points to `vitest/globals`. That exposed one real type error, in `KanbanBoard.test.tsx`, where the board state was typed from the seed JSON instead of `BoardData`. It is fixed, and `npx tsc --noEmit` is clean. No `typecheck` script was added, because `npm run build` now type-checks the tests.
 
 ### 5. A tracked file is in an ignored folder (hygiene, low)
 

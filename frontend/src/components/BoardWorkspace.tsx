@@ -51,25 +51,27 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
   const queue = useRef<SaveQueue | null>(null);
   const lifetime = useRef<AbortController | null>(null);
 
-  const loadBoard = useCallback(async (signal: AbortSignal, recoveryMessage = "") => {
-    try {
-      const snapshot = await requestBoard(signal);
-      if (signal.aborted) return;
-      queue.current = { confirmed: snapshot, draft: snapshot.board, running: false };
-      setBoard(snapshot.board);
-      setMessage(recoveryMessage);
-    } catch (error) {
-      if (signal.aborted) return;
-      if (isExpiredSession(error)) {
-        onSessionExpired();
-        return;
-      }
-      setLoadFailed(true);
-      setMessage(recoveryMessage
-        ? "Unable to confirm the save. Reload the board before making more changes."
-        : "Unable to load the board.");
-    }
-  }, [onSessionExpired]);
+  // State is set only in the request's callbacks, so starting a load from an effect renders nothing synchronously.
+  const loadBoard = useCallback((signal: AbortSignal, recoveryMessage = "") =>
+    requestBoard(signal).then(
+      (snapshot) => {
+        if (signal.aborted) return;
+        queue.current = { confirmed: snapshot, draft: snapshot.board, running: false };
+        setBoard(snapshot.board);
+        setMessage(recoveryMessage);
+      },
+      (error: unknown) => {
+        if (signal.aborted) return;
+        if (isExpiredSession(error)) {
+          onSessionExpired();
+          return;
+        }
+        setLoadFailed(true);
+        setMessage(recoveryMessage
+          ? "Unable to confirm the save. Reload the board before making more changes."
+          : "Unable to load the board.");
+      },
+    ), [onSessionExpired]);
 
   useEffect(() => {
     const controller = new AbortController();

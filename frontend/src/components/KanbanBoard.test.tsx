@@ -2,10 +2,11 @@ import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KanbanBoard } from "@/components/KanbanBoard";
+import type { BoardData } from "@/lib/kanban";
 import seed from "../../../backend/seed-board.json";
 
 function TestBoard() {
-  const [board, setBoard] = useState(seed);
+  const [board, setBoard] = useState<BoardData>(seed);
   return <KanbanBoard board={board} onChange={setBoard} />;
 }
 
