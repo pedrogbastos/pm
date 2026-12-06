@@ -78,6 +78,8 @@ Lint, the type check, the static build, the Docker image build, 58 backend tests
 
 **Fix.** `git rm --cached frontend/test-results/.last-run.json`.
 
+**Status: done.** The file is no longer tracked. It stays on disk, and `git check-ignore` confirms the existing rule now covers it.
+
 ### 6. New backend modules must be listed in two places (documentation, low)
 
 `CLAUDE.md` says a new backend module must be added to the Dockerfile `COPY` line. `.dockerignore` also allowlists each module by name (`!backend/main.py` and so on). Missing either one breaks the image.
