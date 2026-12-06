@@ -4,15 +4,19 @@ import { useState, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   MouseSensor,
   TouchSensor,
   useDroppable,
   useSensor,
   useSensors,
+  closestCorners,
   pointerWithin,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import clsx from "clsx";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import type { CardChanges } from "@/components/KanbanCard";
@@ -39,6 +43,10 @@ function ColumnDropLabel({ column }: { column: Column }) {
   );
 }
 
+// Keyboard drags have no pointer coordinates, so pointerWithin never finds a target for them.
+const detectCollisions: CollisionDetection = (args) =>
+  args.pointerCoordinates ? pointerWithin(args) : closestCorners(args);
+
 type KanbanBoardProps = {
   board: BoardData;
   onChange: (update: (board: BoardData) => BoardData) => void;
@@ -54,7 +62,8 @@ export const KanbanBoard = ({ board, onChange, sessionControls }: KanbanBoardPro
     }),
     useSensor(TouchSensor, {
       activationConstraint: { delay: 250, tolerance: 8 },
-    })
+    }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -139,7 +148,7 @@ export const KanbanBoard = ({ board, onChange, sessionControls }: KanbanBoardPro
       <main className="relative mx-auto flex min-h-screen max-w-[1500px] flex-col gap-10 px-6 pb-16 pt-12">
         <DndContext
           sensors={sensors}
-          collisionDetection={pointerWithin}
+          collisionDetection={detectCollisions}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
           onDragCancel={() => setActiveCardId(null)}

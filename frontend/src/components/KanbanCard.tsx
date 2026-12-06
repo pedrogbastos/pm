@@ -17,7 +17,7 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
   // The card as it was when the form opened, so saving sends only what the user changed.
   const [editing, setEditing] = useState<Card | null>(null);
   const isEditing = editing !== null;
-  const { listeners, setNodeRef, transform, transition, isDragging } =
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -58,6 +58,16 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
             {card.details}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
+            {/* Keyboard drag handle: Space picks the card up, arrow keys move it, Space drops it. */}
+            <button
+              type="button"
+              ref={setActivatorNodeRef}
+              {...attributes}
+              className="mr-auto rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
+              aria-label={`Move ${card.title}`}
+            >
+              Move
+            </button>
             <button
               type="button"
               onClick={() => setEditing(card)}

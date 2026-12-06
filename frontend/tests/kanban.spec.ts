@@ -93,6 +93,34 @@ test("reorders cards within a column", async ({ page }) => {
   await expect(column.getByRole("article").first()).toHaveAttribute("data-testid", "card-card-2");
 });
 
+test("reorders and moves cards with the keyboard", async ({ page }) => {
+  // Tall enough that each arrow key moves the card instead of first scrolling the target into view.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await openBoard(page);
+  const backlog = page.getByTestId("column-col-backlog");
+  const handle = page.getByRole("button", { name: "Move Align roadmap themes" });
+  // Drop only after the screen reader announcement confirms the new target, as a user would.
+  const announcement = page.locator('[id^="DndLiveRegion"]');
+
+  await handle.focus();
+  let saved = waitForSave(page);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await expect(announcement).toHaveText(/moved over droppable area card-2/);
+  await page.keyboard.press("Space");
+  expect((await saved).ok()).toBe(true);
+  await expect(backlog.getByRole("article").first()).toHaveAttribute("data-testid", "card-card-2");
+
+  await handle.focus();
+  saved = waitForSave(page);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await expect(announcement).toHaveText(/moved over droppable area (card-3|col-discovery)/);
+  await page.keyboard.press("Space");
+  await reloadAfterSave(page, saved);
+  await expect(page.getByTestId("column-col-discovery").getByTestId("card-card-1")).toBeVisible();
+});
+
 test.describe("touch drag", () => {
   test.use({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
 
