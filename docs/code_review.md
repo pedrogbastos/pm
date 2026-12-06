@@ -86,6 +86,8 @@ Lint, the type check, the static build, the Docker image build, 58 backend tests
 
 **Fix.** Mention `.dockerignore` in the `CLAUDE.md` note and in `backend/AGENTS.md`. Alternatively, allowlist `backend/*.py` in `.dockerignore` and copy `backend/*.py` in the Dockerfile so new modules need no change.
 
+**Status: done, with the glob option.** `.dockerignore` allowlists `backend/*.py` and the Dockerfile copies `backend/*.py`. The glob does not match `backend/tests/`. The `CLAUDE.md` note now says only non-module runtime files need listing. A fresh image held exactly the four modules and the seed, and a container from it answered `/api/health` and served `/`.
+
 ### 7. Small cleanups (nit)
 
 - `Snapshot` is defined in both `BoardWorkspace.tsx:8` and `ChatSidebar.tsx:8`. Export it once from `src/lib/kanban.ts`.

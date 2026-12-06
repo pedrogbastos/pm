@@ -42,6 +42,6 @@ Docker: `.\scripts\start.ps1` / `sh scripts/start.sh` serve the app at http://12
 
 - The board is one JSON document per user with an integer `revision`. Optimistic concurrency ties together `PUT /api/board` (`backend/board.py`), the chat endpoint (`backend/assistant.py`, which saves at the revision it read before calling the model), and the frontend save queue in `BoardWorkspace.tsx`. A stale revision is always HTTP 409; the client reloads rather than merging. Keep these three in step when changing board writes. The full design is in `docs/DATABASE.md`.
 - `backend/seed-board.json` is both the first-run demo board and the frontend test fixture. The Dockerfile copies it into the frontend build stage for that reason.
-- The Dockerfile copies backend modules by name. A new backend module must be added to its `COPY` line or the container will fail to import it.
+- The Dockerfile and `.dockerignore` take every `backend/*.py` module, so a new module needs no change there. Anything else the backend needs at runtime, such as a data file or a subpackage, must be added to both.
 - Production is a Next.js static export (`output: "export"`) served by FastAPI's root static mount, so the frontend cannot use server-side Next.js features. API routes must be registered before that mount in `main.py`.
 - `docs/PLAN.md` tracks work as numbered parts with checklists, tests, and a **Results** paragraph recording what was verified. Update it when completing planned work.

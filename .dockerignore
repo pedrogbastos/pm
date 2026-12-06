@@ -2,10 +2,7 @@
 !backend/
 !backend/pyproject.toml
 !backend/uv.lock
-!backend/main.py
-!backend/board.py
-!backend/ai.py
-!backend/assistant.py
+!backend/*.py
 !backend/seed-board.json
 !frontend/
 !frontend/package.json
