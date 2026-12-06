@@ -100,7 +100,7 @@ export const KanbanBoard = ({ board, onChange, sessionControls }: KanbanBoardPro
       ...prev,
       cards: {
         ...prev.cards,
-        [id]: { id, title, details: details || "No details yet." },
+        [id]: { id, title, details },
       },
       columns: prev.columns.map((column) =>
         column.id === columnId

@@ -21,4 +21,8 @@ RUN uv sync --locked --no-dev
 COPY backend/*.py backend/seed-board.json ./backend/
 COPY --from=frontend-build /app/frontend/out ./frontend/out
 
+# A new named volume at /data takes this directory's owner, so the app user can write the database.
+RUN useradd --system --uid 10001 app && mkdir /data && chown app /data
+USER app
+
 CMD ["/app/.venv/bin/uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

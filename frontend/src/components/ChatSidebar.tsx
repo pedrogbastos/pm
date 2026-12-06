@@ -2,10 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import clsx from "clsx";
-import type { BoardData } from "@/lib/kanban";
+import type { Snapshot } from "@/lib/kanban";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
-type Snapshot = { revision: number; board: BoardData };
 
 type ChatSidebarProps = {
   canSend: boolean;

@@ -6,7 +6,6 @@
     "dev": "next dev",
     "build": "next build",
     "lint": "eslint",
-    "test": "vitest run",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test",

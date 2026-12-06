@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import type { BoardData } from "@/lib/kanban";
+import type { BoardData, Snapshot } from "@/lib/kanban";
 
-type Snapshot = { revision: number; board: BoardData };
 type BoardUpdate = (board: BoardData) => BoardData;
 type SaveQueue = {
   confirmed: Snapshot;

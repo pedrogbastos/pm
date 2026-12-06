@@ -15,6 +15,8 @@ export type BoardData = {
   cards: Record<string, Card>;
 };
 
+export type Snapshot = { revision: number; board: BoardData };
+
 const isColumnId = (columns: Column[], id: string) =>
   columns.some((column) => column.id === id);
 
@@ -105,8 +107,4 @@ export const moveCard = (
   });
 };
 
-export const createId = (prefix: string) => {
-  const randomPart = Math.random().toString(36).slice(2, 8);
-  const timePart = Date.now().toString(36);
-  return `${prefix}-${randomPart}${timePart}`;
-};
+export const createId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;

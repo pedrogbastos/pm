@@ -55,7 +55,7 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
             {card.title}
           </h4>
           <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-            {card.details}
+            {card.details || "No details yet."}
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
             {/* Keyboard drag handle: Space picks the card up, arrow keys move it, Space drops it. */}

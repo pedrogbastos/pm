@@ -52,6 +52,18 @@ describe("KanbanBoard", () => {
     expect(within(column).queryByText("New card")).not.toBeInTheDocument();
   });
 
+  it("shows a placeholder for a card without details but keeps them empty", async () => {
+    render(<TestBoard />);
+    const column = getFirstColumn();
+    await userEvent.click(within(column).getByRole("button", { name: /add a card/i }));
+    await userEvent.type(within(column).getByPlaceholderText(/card title/i), "Bare card");
+    await userEvent.click(within(column).getByRole("button", { name: /add card/i }));
+
+    expect(within(column).getByText("No details yet.")).toBeVisible();
+    await userEvent.click(within(column).getByRole("button", { name: "Edit Bare card" }));
+    expect(within(column).getByRole("textbox", { name: "Details" })).toHaveValue("");
+  });
+
   it("saves changes to a card title and details", async () => {
     render(<TestBoard />);
     const user = userEvent.setup();

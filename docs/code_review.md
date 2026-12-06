@@ -96,6 +96,8 @@ Lint, the type check, the static build, the Docker image build, 58 backend tests
 - `handleAddCard` stores the placeholder "No details yet." as real card data. An empty `details` is valid per `docs/DATABASE.md`, so the placeholder could be shown in the UI instead of saved.
 - The container runs as root. Adding a non-root `USER` to the Dockerfile is cheap hardening, but the `/data` volume then needs matching ownership.
 
+**Status: done.** `Snapshot` is exported from `src/lib/kanban.ts`. The duplicate `test` script is gone. `createId` uses `crypto.randomUUID()`, which works because the app is served from loopback, a secure context. New cards keep empty details, and the card and drag preview show "No details yet." instead. A new unit test covers this. The container runs as `app` (UID 10001), and the image creates `/data` owned by that user, so a new volume works unchanged. Throwaway volumes confirmed this: a fresh volume signed in and saved, a root-owned volume failed at startup with `attempt to write a readonly database`, and the one-time `chown` in the README fixed it. The existing `pm_board-data` volume is root-owned and needs that command once. Lint, the type check and 25 unit tests passed.
+
 ## Accepted for the MVP
 
 These items were reviewed and are consistent with the stated MVP limits. No action is proposed.
