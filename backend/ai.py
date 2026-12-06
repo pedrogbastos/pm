@@ -6,6 +6,8 @@ import httpx2
 
 # Leaves room for a local model to load and answer a long board prompt.
 timeout_seconds = 120
+# Provider error bodies are shown in the chat sidebar, so only their start is kept.
+error_body_limit = 200
 
 
 class AIError(Exception):
@@ -63,7 +65,7 @@ def chat(
     except httpx2.TimeoutException:
         raise AIError(f"{provider.name} did not respond within {timeout_seconds} seconds.") from None
     except httpx2.HTTPStatusError as error:
-        raise AIError(f"{provider.name} returned HTTP {error.response.status_code}: {error.response.text}") from None
+        raise AIError(f"{provider.name} returned HTTP {error.response.status_code}: {error.response.text[:error_body_limit]}") from None
     except httpx2.RequestError:
         raise AIError(f"Could not reach {provider.name} at {provider.base_url}.") from None
     try:

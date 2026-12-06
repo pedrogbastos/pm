@@ -22,6 +22,9 @@ Use only IDs that appear in the board. You cannot delete cards or rename columns
 Board:
 """
 
+# The most recent messages sent with each request. qwen3:14b runs with a 16,384-token context.
+HISTORY_LIMIT = 20
+
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
@@ -111,7 +114,7 @@ def answer(database_path: Path, username: str, request: ChatRequest) -> ChatRepl
     snapshot = read_board(database_path, username)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + snapshot.board.model_dump_json()},
-        *(message.model_dump() for message in request.history),
+        *(message.model_dump() for message in request.history[-HISTORY_LIMIT:]),
         {"role": "user", "content": request.message},
     ]
     content = ai.chat(messages, RESPONSE_FORMAT)

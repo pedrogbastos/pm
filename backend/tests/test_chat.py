@@ -84,6 +84,19 @@ def test_reply_without_changes_leaves_the_board_alone(signed_in, model):
     assert messages[1:] == [*history, {"role": "user", "content": "And in Done?"}]
 
 
+def test_sends_only_the_most_recent_history(signed_in, model):
+    history = [
+        {"role": "user" if index % 2 == 0 else "assistant", "content": f"Message {index}"}
+        for index in range(30)
+    ]
+
+    assert signed_in.post(CHAT_URL, json={"message": "Next", "history": history}).status_code == 200
+
+    [(messages, _)] = model.calls
+    assert messages[1:] == [*history[-assistant.HISTORY_LIMIT:], {"role": "user", "content": "Next"}]
+    assert messages[1]["role"] == "user"
+
+
 def test_creates_a_card(signed_in, model):
     model.reply = output(operation("create", column_id="col-review", title="Write tests", details="Cover chat.", position=0))
 

@@ -60,6 +60,8 @@ Lint, the type check, the static build, the Docker image build, 58 backend tests
 - Every request sends the whole conversation plus the full board JSON. `docs/PLAN.md` records a 16,384-token context for `qwen3:14b`. A long session will exceed it, and the model's answers will degrade or the request will fail. Cap the history the backend forwards, for example the last 20 messages, in `answer()`. One cap in one place is enough.
 - `AIError` for an HTTP error includes the provider's full response body. The message is shown in the sidebar, so an HTML error page or a long JSON body ends up in the UI. Truncate the body, for example to 200 characters, when building the message.
 
+**Status: done.** `assistant.answer()` forwards only the last 20 history messages (`HISTORY_LIMIT`). The sidebar still shows and sends the whole conversation, so the cap lives in one place. `ai.chat()` keeps the first 200 characters of a provider error body (`error_body_limit`). `backend/AGENTS.md` notes both limits. Two new backend tests cover them, and both fail on the old code. All 60 backend tests passed.
+
 ### 4. Test files do not type-check (tooling, medium)
 
 **Where.** `frontend/src/test/vitest.d.ts`.

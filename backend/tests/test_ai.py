@@ -117,6 +117,14 @@ def test_missing_model_reports_the_provider_error():
         chat(question, transport=transport)
 
 
+def test_long_provider_errors_are_truncated():
+    transport = httpx2.MockTransport(lambda request: httpx2.Response(502, text="<html>" + "x" * 5000))
+
+    with pytest.raises(AIError) as error:
+        chat(question, transport=transport)
+    assert str(error.value) == "Ollama returned HTTP 502: <html>" + "x" * 194
+
+
 @pytest.mark.parametrize(
     "response",
     [
