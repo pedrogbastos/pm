@@ -93,3 +93,21 @@ it("returns to the session gate if a save is rejected with 401", async () => {
 
   await waitFor(() => expect(expired).toHaveBeenCalledOnce());
 });
+
+it("keeps the board on screen and offers a reload if the recovery reload fails", async () => {
+  fetchBoard
+    .mockResolvedValueOnce(Response.json(initial))
+    .mockRejectedValueOnce(new Error("Connection interrupted"))
+    .mockResolvedValueOnce(new Response(null, { status: 500 }))
+    .mockResolvedValueOnce(Response.json(initial));
+  renderWorkspace();
+  await screen.findByTestId("column-col-backlog");
+
+  fireEvent.change(backlogTitle(), { target: { value: "Unsaved" } });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Unable to confirm the save.");
+  expect(backlogTitle()).toHaveValue("Unsaved");
+  await userEvent.click(screen.getByRole("button", { name: "Reload board" }));
+  await waitFor(() => expect(backlogTitle()).toHaveValue("Backlog"));
+  expect(screen.queryByRole("button", { name: "Reload board" })).not.toBeInTheDocument();
+});

@@ -47,6 +47,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const queue = useRef<SaveQueue | null>(null);
   const lifetime = useRef<AbortController | null>(null);
 
@@ -63,6 +64,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
         onSessionExpired();
         return;
       }
+      setLoadFailed(true);
       setMessage(recoveryMessage
         ? "Unable to confirm the save. Reload the board before making more changes."
         : "Unable to load the board.");
@@ -97,8 +99,8 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
         return;
       }
 
+      // Keep the board on screen while it reloads, so the chat sidebar stays mounted. Edits wait for the reload.
       queue.current = null;
-      setBoard(null);
       const conflict = error instanceof BoardRequestError && error.status === 409;
       await loadBoard(signal, conflict
         ? "The board changed before your last edit was saved, for example by the assistant. Your edit was not kept, and the latest board was loaded."
@@ -138,6 +140,17 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
   }
 
   const sessionControls = renderSessionControls(saving);
+  const reloadButton = loadFailed && (
+    <button type="button" className="font-semibold text-[var(--navy-dark)] underline"
+      onClick={() => {
+        setMessage("");
+        setLoadFailed(false);
+        setAttempt((previous) => previous + 1);
+      }}
+    >
+      Reload board
+    </button>
+  );
   if (!board) {
     return (
       <main className="mx-auto max-w-[1500px] px-6 py-12">
@@ -145,17 +158,10 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
           <h1 className="font-display text-4xl font-semibold">Kanban Studio</h1>
           {sessionControls}
         </div>
-        {message ? (
+        {loadFailed ? (
           <div className="mt-4 space-y-3">
             <p role="alert">{message}</p>
-            <button type="button" className="font-semibold text-[var(--navy-dark)] underline"
-              onClick={() => {
-                setMessage("");
-                setAttempt((previous) => previous + 1);
-              }}
-            >
-              Reload board
-            </button>
+            {reloadButton}
           </div>
         ) : <p role="status" className="mt-4">Loading board…</p>}
       </main>
@@ -172,6 +178,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
             <div>
               {saving && <p role="status" className="text-sm">Saving changes…</p>}
               {message && <p role="alert" className="text-sm">{message}</p>}
+              {reloadButton}
             </div>
             {sessionControls}
           </div>

@@ -276,3 +276,36 @@ it("starts with a message handed back from an expired session", async () => {
 
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Hello");
 });
+
+it("keeps the conversation and a pending reply while a conflict reloads the board", async () => {
+  const chat = deferred();
+  const save = deferred();
+  const reload = deferred();
+  respond(
+    "POST /api/chat",
+    () => Response.json({ reply: "Two cards.", board: null }),
+    chat.handler,
+  );
+  respond("PUT /api/board", save.handler);
+  respond("GET /api/board", reload.handler);
+  await renderWorkspace();
+
+  await ask("What is in Backlog?");
+  const log = within(screen.getByRole("log", { name: "Conversation" }));
+  await log.findByText("Two cards.");
+  await ask("And in Done?");
+  fireEvent.change(backlogTitle(), { target: { value: "Ideas" } });
+  await act(async () => save.resolve(new Response(null, { status: 409 })));
+
+  expect(screen.getByRole("complementary", { name: "AI assistant" })).toBeVisible();
+  await act(async () => reload.resolve(Response.json(boardWith(() => {}, 2))));
+  await screen.findByText(/The board changed before your last edit was saved/);
+  await act(async () => chat.resolve(Response.json({ reply: "Two more.", board: null })));
+
+  expect(log.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "You: What is in Backlog?",
+    "Assistant: Two cards.",
+    "You: And in Done?",
+    "Assistant: Two more.",
+  ]);
+});
