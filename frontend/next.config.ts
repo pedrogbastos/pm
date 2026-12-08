@@ -10,5 +10,6 @@ export default function nextConfig(phase: string): NextConfig {
       },
     };
   }
-  return { output: "export" };
+  // FastAPI's static mount serves a folder's index.html, so /welcome/ needs welcome/index.html.
+  return { output: "export", trailingSlash: true };
 }

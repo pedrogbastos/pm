@@ -1,0 +1,26 @@
+[
+ {
+  "shape": "Conversational FAQ",
+  "theme": "console",
+  "axes": "dark/grotesk-sans/chromatic-amber",
+  "hero": "Counter",
+  "nav": "slab",
+  "footer": "statement",
+  "imagery": "screenshots 2 (Playwright)",
+  "photos": [],
+  "entry": "/welcome/",
+  "fingerprint": "faq-counter-slab-statement-switcher-rows-band",
+  "sections": [
+   "Hero (sign-up form)",
+   "Switcher (request and reply screenshots)",
+   "Rows (questions)",
+   "Band (start commands)",
+   "Footer statement"
+  ],
+  "signature": "the real before and after of one chat request moving three cards",
+  "waived": [],
+  "prompt": "landing page for Kanban Studio",
+  "date": "2026-12-08",
+  "mode": "build"
+ }
+]
