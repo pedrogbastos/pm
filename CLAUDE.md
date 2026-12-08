@@ -30,7 +30,7 @@ Frontend (run from `frontend/`):
 
 ```sh
 npm run lint
-npx tsc --noEmit                                      # type check, including test files that the build does not check
+npx tsc --noEmit                                      # type check without a full build
 npm run test:unit                                     # Vitest
 npx vitest run src/components/ChatSidebar.test.tsx    # one file
 npm run test:e2e                                      # Playwright, starts Next.js :3100 and FastAPI :8100
