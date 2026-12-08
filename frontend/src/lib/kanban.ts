@@ -17,6 +17,14 @@ export type BoardData = {
 
 export type Snapshot = { revision: number; board: BoardData };
 
+export type BoardSummary = {
+  id: number;
+  name: string;
+  revision: number;
+  cardCount: number;
+  updatedAt: string;
+};
+
 const isColumnId = (columns: Column[], id: string) =>
   columns.some((column) => column.id === id);
 

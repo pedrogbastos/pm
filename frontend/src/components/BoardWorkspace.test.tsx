@@ -8,7 +8,7 @@ const fetchBoard = vi.fn<typeof fetch>();
 const expired = vi.fn();
 
 function renderWorkspace() {
-  render(<BoardWorkspace onSessionExpired={expired} renderSessionControls={() => null} />);
+  render(<BoardWorkspace boardId={1} title="Product launch" onSessionExpired={expired} renderSessionControls={() => null} />);
 }
 
 function backlogTitle() {

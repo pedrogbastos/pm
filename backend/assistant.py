@@ -1,4 +1,4 @@
-from pathlib import Path
+import sqlite3
 from typing import Annotated, Literal
 from uuid import uuid4
 
@@ -110,8 +110,8 @@ def apply_operations(board: Board, operations: list[Operation]) -> Board:
         raise InvalidChange("The assistant proposed changes that would leave the board invalid.") from None
 
 
-def answer(database_path: Path, username: str, request: ChatRequest) -> ChatReply:
-    snapshot = read_board(database_path, username)
+def answer(connection: sqlite3.Connection, user_id: int, board_id: int, request: ChatRequest) -> ChatReply:
+    snapshot = read_board(connection, user_id, board_id)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + snapshot.board.model_dump_json()},
         *(message.model_dump() for message in request.history[-HISTORY_LIMIT:]),
@@ -127,5 +127,5 @@ def answer(database_path: Path, username: str, request: ChatRequest) -> ChatRepl
         return ChatReply(reply=output.reply, board=None)
     board = apply_operations(snapshot.board, output.operations)
     # Saving at the revision read above discards the batch if the user edited the board meanwhile.
-    saved = save_board(database_path, username, BoardSnapshot(revision=snapshot.revision, board=board))
+    saved = save_board(connection, user_id, board_id, BoardSnapshot(revision=snapshot.revision, board=board))
     return ChatReply(reply=output.reply, board=saved)

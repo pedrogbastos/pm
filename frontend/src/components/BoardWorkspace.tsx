@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChatSidebar } from "@/components/ChatSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
+import { ApiError, api, isUnauthorized } from "@/lib/api";
 import type { BoardData, Snapshot } from "@/lib/kanban";
 
 type BoardUpdate = (board: BoardData) => BoardData;
@@ -12,36 +13,21 @@ type SaveQueue = {
   running: boolean;
 };
 
-class BoardRequestError extends Error {
-  constructor(readonly status: number) {
-    super(`Board request failed with HTTP ${status}`);
-  }
-}
-
-async function requestBoard(signal: AbortSignal, snapshot?: Snapshot): Promise<Snapshot> {
-  const response = await fetch("/api/board", {
-    signal,
-    ...(snapshot && {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(snapshot),
-    }),
-  });
-  if (!response.ok) throw new BoardRequestError(response.status);
-  return response.json();
-}
-
-function isExpiredSession(error: unknown) {
-  return error instanceof BoardRequestError && error.status === 401;
-}
-
 type BoardWorkspaceProps = {
+  boardId: number;
+  title: string;
   onSessionExpired: (unsentMessage?: string) => void;
   renderSessionControls: (saving: boolean) => ReactNode;
   unsentMessage?: string;
 };
 
-export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsentMessage = "" }: BoardWorkspaceProps) {
+export function BoardWorkspace({
+  boardId,
+  title,
+  onSessionExpired,
+  renderSessionControls,
+  unsentMessage = "",
+}: BoardWorkspaceProps) {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -49,6 +35,12 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
   const [loadFailed, setLoadFailed] = useState(false);
   const queue = useRef<SaveQueue | null>(null);
   const lifetime = useRef<AbortController | null>(null);
+  const contentUrl = `/api/boards/${boardId}/content`;
+  const requestBoard = useCallback(
+    (signal: AbortSignal, snapshot?: Snapshot) =>
+      api<Snapshot>(contentUrl, { signal, ...(snapshot && { method: "PUT", body: snapshot }) }),
+    [contentUrl],
+  );
 
   // State is set only in the request's callbacks, so starting a load from an effect renders nothing synchronously.
   const loadBoard = useCallback((signal: AbortSignal, recoveryMessage = "") =>
@@ -61,16 +53,18 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
       },
       (error: unknown) => {
         if (signal.aborted) return;
-        if (isExpiredSession(error)) {
+        if (isUnauthorized(error)) {
           onSessionExpired();
           return;
         }
         setLoadFailed(true);
         setMessage(recoveryMessage
           ? "Unable to confirm the save. Reload the board before making more changes."
-          : "Unable to load the board.");
+          : error instanceof ApiError && error.status === 404
+            ? "This board no longer exists."
+            : "Unable to load the board.");
       },
-    ), [onSessionExpired]);
+    ), [onSessionExpired, requestBoard]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -95,14 +89,14 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
       }
     } catch (error) {
       if (signal.aborted) return;
-      if (isExpiredSession(error)) {
+      if (isUnauthorized(error)) {
         onSessionExpired();
         return;
       }
 
       // Keep the board on screen while it reloads, so the chat sidebar stays mounted. Edits wait for the reload.
       queue.current = null;
-      const conflict = error instanceof BoardRequestError && error.status === 409;
+      const conflict = error instanceof ApiError && error.status === 409;
       await loadBoard(signal, conflict
         ? "The board changed before your last edit was saved, for example by the assistant. Your edit was not kept, and the latest board was loaded."
         : "Could not confirm the save. The board was reloaded from the server.");
@@ -156,7 +150,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
     return (
       <main className="p-4 sm:px-6">
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(110deg,#032147_0%,#0b3a6e_55%,#3b2a6b_100%)] px-4 py-3 text-white">
-          <h1 className="font-display text-xl font-semibold">Kanban Studio</h1>
+          <h1 className="font-display text-xl font-semibold">{title}</h1>
           {sessionControls}
         </div>
         {loadFailed ? (
@@ -172,6 +166,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
   return (
     <div className="min-[1400px]:grid min-[1400px]:grid-cols-[minmax(0,1fr)_340px] min-[1800px]:grid-cols-[minmax(0,1fr)_400px]">
       <KanbanBoard
+        title={title}
         board={board}
         onChange={changeBoard}
         sessionControls={
@@ -193,6 +188,7 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
         )}
       />
       <ChatSidebar
+        boardId={boardId}
         canSend={!saving}
         initialDraft={unsentMessage}
         onBoardSaved={applySavedBoard}

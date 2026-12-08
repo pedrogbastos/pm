@@ -56,13 +56,14 @@ const detectCollisions: CollisionDetection = (args) =>
   args.pointerCoordinates ? pointerWithin(args) : closestCorners(args);
 
 type KanbanBoardProps = {
+  title: string;
   board: BoardData;
   onChange: (update: (board: BoardData) => BoardData) => void;
   sessionControls?: ReactNode;
   notice?: ReactNode;
 };
 
-export const KanbanBoard = ({ board, onChange, sessionControls, notice }: KanbanBoardProps) => {
+export const KanbanBoard = ({ title, board, onChange, sessionControls, notice }: KanbanBoardProps) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   // Arrow keys jump to the nearest drop target in their direction. The header labels sit just above the
   // columns, so keyboard drags leave them out and move between the columns' cards.
@@ -172,9 +173,7 @@ export const KanbanBoard = ({ board, onChange, sessionControls, notice }: Kanban
               <BoardIcon width={18} height={18} />
             </span>
             <div>
-              <h1 className="font-display text-xl font-semibold leading-6 text-white">
-                Kanban Studio
-              </h1>
+              <h1 className="font-display text-xl font-semibold leading-6 text-white">{title}</h1>
               <p className="text-xs text-white/70">
                 {cardCount} {cardCount === 1 ? "card" : "cards"} across {board.columns.length} columns
               </p>

@@ -1,28 +1,12 @@
 import sqlite3
-from contextlib import closing
-from pathlib import Path
 from typing import Annotated, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 COLUMN_IDS = ("col-backlog", "col-discovery", "col-progress", "col-review", "col-done")
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY,
-    username TEXT NOT NULL UNIQUE
-) STRICT;
+COLUMN_TITLES = ("Backlog", "Discovery", "In Progress", "Review", "Done")
 
-CREATE TABLE IF NOT EXISTS boards (
-    user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
-    document TEXT NOT NULL CHECK (json_valid(document)),
-    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1)
-) STRICT;
-"""
-
-OWNER_BOARD = """
-FROM boards JOIN users ON boards.user_id = users.id
-WHERE users.username = ?
-"""
+BoardName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
 class Card(BaseModel):
@@ -56,9 +40,31 @@ class Board(BaseModel):
         return self
 
 
+EMPTY_BOARD = Board(
+    columns=[Column(id=id, title=title, cardIds=[]) for id, title in zip(COLUMN_IDS, COLUMN_TITLES)],
+    cards={},
+)
+
+
 class BoardSnapshot(BaseModel):
     revision: Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
     board: Board
+
+
+class BoardSummary(BaseModel):
+    id: int
+    name: str
+    revision: int
+    cardCount: int
+    updatedAt: str
+
+
+class NewBoard(BaseModel):
+    name: BoardName
+
+
+class BoardRename(BaseModel):
+    name: BoardName
 
 
 class BoardNotFound(Exception):
@@ -69,67 +75,77 @@ class StaleRevision(Exception):
     pass
 
 
-def connect(path: Path) -> sqlite3.Connection:
-    connection = sqlite3.connect(path, autocommit=True)
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+SUMMARY = """
+SELECT id, name, revision, (SELECT count(*) FROM json_each(document, '$.cards')), updated_at
+FROM boards
+"""
 
 
-def initialize_database(path: Path, demo_username: str) -> None:
-    seed = Path(__file__).with_name("seed-board.json").read_text(encoding="utf-8")
-    document = Board.model_validate_json(seed).model_dump_json()
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    with closing(connect(path)) as connection:
-        connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
-        connection.execute(
-            "INSERT INTO users (username) VALUES (?) ON CONFLICT(username) DO NOTHING",
-            (demo_username,),
-        )
-        connection.execute(
-            """
-            INSERT INTO boards (user_id, document)
-            SELECT id, ? FROM users WHERE username = ?
-            ON CONFLICT(user_id) DO NOTHING
-            """,
-            (document, demo_username),
-        )
-        connection.execute("COMMIT")
+def summary(row: tuple) -> BoardSummary:
+    id, name, revision, card_count, updated_at = row
+    return BoardSummary(id=id, name=name, revision=revision, cardCount=card_count, updatedAt=updated_at)
 
 
-def read_board(path: Path, username: str) -> BoardSnapshot:
-    with closing(connect(path)) as connection:
-        row = connection.execute(
-            "SELECT revision, document " + OWNER_BOARD, (username,)
-        ).fetchone()
+def create_board(connection: sqlite3.Connection, user_id: int, name: str, board: Board = EMPTY_BOARD) -> BoardSummary:
+    row = connection.execute(
+        "INSERT INTO boards (user_id, name, document) VALUES (?, ?, ?) RETURNING id",
+        (user_id, name, board.model_dump_json()),
+    ).fetchone()
+    return summary(connection.execute(SUMMARY + "WHERE id = ?", row).fetchone())
+
+
+def list_boards(connection: sqlite3.Connection, user_id: int) -> list[BoardSummary]:
+    rows = connection.execute(SUMMARY + "WHERE user_id = ? ORDER BY id", (user_id,)).fetchall()
+    return [summary(row) for row in rows]
+
+
+def rename_board(connection: sqlite3.Connection, user_id: int, board_id: int, name: str) -> BoardSummary:
+    updated = connection.execute(
+        "UPDATE boards SET name = ? WHERE id = ? AND user_id = ? RETURNING id", (name, board_id, user_id)
+    ).fetchall()
+    if not updated:
+        raise BoardNotFound
+    return summary(connection.execute(SUMMARY + "WHERE id = ?", (board_id,)).fetchone())
+
+
+def delete_board(connection: sqlite3.Connection, user_id: int, board_id: int) -> None:
+    deleted = connection.execute(
+        "DELETE FROM boards WHERE id = ? AND user_id = ? RETURNING id", (board_id, user_id)
+    ).fetchall()
+    if not deleted:
+        raise BoardNotFound
+
+
+def read_board(connection: sqlite3.Connection, user_id: int, board_id: int) -> BoardSnapshot:
+    row = connection.execute(
+        "SELECT revision, document FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+    ).fetchone()
     if row is None:
         raise BoardNotFound
     revision, document = row
     return BoardSnapshot(revision=revision, board=Board.model_validate_json(document))
 
 
-def save_board(path: Path, username: str, snapshot: BoardSnapshot) -> BoardSnapshot:
-    document = snapshot.board.model_dump_json()
-    with closing(connect(path)) as connection:
-        owner = connection.execute(
-            "SELECT user_id " + OWNER_BOARD, (username,)
-        ).fetchone()
-        if owner is None:
-            raise BoardNotFound
-        # Exhaust RETURNING so the single-statement transaction commits before responding.
-        updated = connection.execute(
-            """
-            UPDATE boards
-            SET document = :document, revision = revision + 1
-            WHERE user_id = :user_id AND revision = :expected_revision
-            RETURNING revision
-            """,
-            {
-                "document": document,
-                "user_id": owner[0],
-                "expected_revision": snapshot.revision,
-            },
-        ).fetchall()
+def save_board(connection: sqlite3.Connection, user_id: int, board_id: int, snapshot: BoardSnapshot) -> BoardSnapshot:
+    # Exhaust RETURNING so the single-statement transaction commits before responding.
+    updated = connection.execute(
+        """
+        UPDATE boards
+        SET document = :document, revision = revision + 1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = :board_id AND user_id = :user_id AND revision = :expected_revision
+        RETURNING revision
+        """,
+        {
+            "document": snapshot.board.model_dump_json(),
+            "board_id": board_id,
+            "user_id": user_id,
+            "expected_revision": snapshot.revision,
+        },
+    ).fetchall()
     if not updated:
+        if connection.execute(
+            "SELECT 1 FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+        ).fetchone() is None:
+            raise BoardNotFound
         raise StaleRevision
     return BoardSnapshot(revision=updated[0][0], board=snapshot.board)

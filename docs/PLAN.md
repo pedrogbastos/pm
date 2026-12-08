@@ -139,3 +139,29 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 **Tests.** Run lint, the type check, Vitest, the backend tests, and Playwright against both the development server and Docker. Compare screenshots at 1920, 1440, 1280, and 390 px.
 
 **Results.** Lint, the type check, all 25 frontend unit tests, and all 60 backend tests passed. All 24 browser tests passed in development, with the Docker-only case skipped, and all 25 passed against Docker. A tilted drag preview made dnd-kit measure a wider rectangle, so ArrowRight picked a card in the same column. The preview is no longer rotated. With the compact header, a second ArrowRight reached a column label, so keyboard drags now ignore the labels. The keyboard browser test already failed against a local production build before this change: dnd-kit attaches its arrow-key listener from a timer, and Chrome handles the test's queued key press first. The test now lets one page timer run after each pickup, and it passed eight times in a row against that build. After the color pass, lint, the type check, all 25 unit tests, all 60 backend tests, 24 development browser tests, and all 25 Docker browser tests passed again.
+
+## Part 12. User accounts
+
+- [x] Store users with scrypt password hashes and sessions as token hashes in SQLite, so sessions survive restarts and expire after 30 days. Replace the hardcoded credential check.
+- [x] Add registration (lowercase usernames of 3 to 32 safe characters, passwords of at least 8), password change that signs out the user's other sessions, and account deletion confirmed by password, which removes the user's boards and sessions.
+- [x] Version the schema with `PRAGMA user_version` and upgrade version 1 databases in place, keeping each user's board, revision, and the demo login.
+- [x] Add account creation to the sign-in screen and an account page for changing the password and deleting the account.
+
+**Tests.** Cover hashing, login, rejected and expired sessions, token-only storage, registration validation and conflicts, password change across two clients, account deletion, and the version 1 upgrade in backend tests. Cover the sign-in, registration, and account flows in frontend unit tests, and in Playwright through the real backend.
+
+## Part 13. Multiple boards
+
+- [x] Let each user own many named boards. Add routes to list, create, rename, and delete boards, and move content and chat to `/api/boards/{id}/content` and `/api/boards/{id}/chat`. A board owned by someone else is a 404.
+- [x] Add a board list with card counts and update times, inline rename, and delete with confirmation. Route views through the URL hash so refresh keeps the open board.
+
+**Tests.** Cover board CRUD, name validation, summaries after saves, isolation between two users for every route including chat, and chat against a second board in backend tests. In Playwright, create, fill, rename, and delete a board, and check that one user cannot open another's board.
+
+**Results (Parts 12 and 13).** All 83 backend tests passed with 99% statement coverage. The one uncovered line is the `ai.py` command-line entry. All 50 frontend unit tests passed. All 28 browser tests passed against the development server, with the Docker-only case skipped, and all 29 passed against a disposable Docker container. A read-only copy of the existing `board-data` volume upgraded to version 2 inside the new image: the demo user signed in with the demo password and found the existing board ("My board", 19 cards, revision 44). The new unit tests found that the API helper failed on the empty 201 body from registration. A browser test found that signing out after registering left the form in create-account mode, and a unit test now covers it. Screenshots at 1440 and 390 px showed tiles stretching to the tallest tile in a row, so tiles now align to the top.
+
+## Next parts
+
+Each later part follows the same pattern: backend and frontend tests, Playwright against development and Docker, and a Results paragraph.
+
+- Part 14. Card details: priority, due date, and labels on cards, shown on the card and editable in the card form and by the assistant.
+- Part 15. Search and filters: filter the open board by text, label, priority, and due date, and highlight overdue cards.
+- Part 16. Board activity: record who changed what on each board and show recent activity.

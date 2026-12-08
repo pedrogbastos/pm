@@ -7,7 +7,7 @@ import seed from "../../../backend/seed-board.json";
 
 function TestBoard() {
   const [board, setBoard] = useState<BoardData>(seed);
-  return <KanbanBoard board={board} onChange={setBoard} />;
+  return <KanbanBoard title="Test board" board={board} onChange={setBoard} />;
 }
 
 const getFirstColumn = () => screen.getAllByTestId(/column-/i)[0];

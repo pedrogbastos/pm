@@ -35,7 +35,7 @@ function backlogTitle() {
 }
 
 async function renderWorkspace() {
-  render(<BoardWorkspace onSessionExpired={expired} renderSessionControls={() => null} />);
+  render(<BoardWorkspace boardId={1} title="Product launch" onSessionExpired={expired} renderSessionControls={() => null} />);
   await screen.findByTestId("column-col-backlog");
 }
 
@@ -53,7 +53,7 @@ beforeEach(() => {
   routes.clear();
   requests.length = 0;
   expired.mockReset();
-  respond("GET /api/board", () => Response.json(initial));
+  respond("GET /api/boards/1/content", () => Response.json(initial));
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const route = `${init?.method ?? "GET"} ${url}`;
     requests.push({ route, body: init?.body ? JSON.parse(String(init.body)) : undefined });
@@ -68,7 +68,7 @@ afterEach(() => vi.unstubAllGlobals());
 it("shows a pending reply and sends the conversation history", async () => {
   const first = deferred();
   respond(
-    "POST /api/chat",
+    "POST /api/boards/1/chat",
     first.handler,
     () => Response.json({ reply: "Two: Ship marketing page and Close onboarding sprint.", board: null }),
   );
@@ -88,7 +88,7 @@ it("shows a pending reply and sends the conversation history", async () => {
     "You: And in Done?",
     "Assistant: Two: Ship marketing page and Close onboarding sprint.",
   ]);
-  expect(requests.filter((request) => request.route === "POST /api/chat").map((request) => request.body)).toEqual([
+  expect(requests.filter((request) => request.route === "POST /api/boards/1/chat").map((request) => request.body)).toEqual([
     { message: "What is in Backlog?", history: [] },
     {
       message: "And in Done?",
@@ -99,7 +99,7 @@ it("shows a pending reply and sends the conversation history", async () => {
     },
   ]);
   expect(screen.queryByText("Assistant is thinking…")).not.toBeInTheDocument();
-  expect(routeCount("PUT /api/board")).toBe(0);
+  expect(routeCount("PUT /api/boards/1/content")).toBe(0);
 });
 
 it("shows a board saved by the assistant without saving it again", async () => {
@@ -107,8 +107,8 @@ it("shows a board saved by the assistant without saving it again", async () => {
     board.columns[0].cardIds = ["card-2"];
     board.columns[4].cardIds.push("card-1");
   }, 2);
-  respond("POST /api/chat", () => Response.json({ reply: "Moved it.", board: saved }));
-  respond("PUT /api/board", () => Response.json(boardWith((board) => {
+  respond("POST /api/boards/1/chat", () => Response.json({ reply: "Moved it.", board: saved }));
+  respond("PUT /api/boards/1/content", () => Response.json(boardWith((board) => {
     Object.assign(board, structuredClone(saved.board));
     board.columns[0].title = "Ideas";
   }, 3)));
@@ -118,10 +118,10 @@ it("shows a board saved by the assistant without saving it again", async () => {
 
   await waitFor(() => expect(column("col-done").getByTestId("card-card-1")).toBeVisible());
   expect(column("col-backlog").queryByTestId("card-card-1")).not.toBeInTheDocument();
-  expect(routeCount("PUT /api/board")).toBe(0);
+  expect(routeCount("PUT /api/boards/1/content")).toBe(0);
 
   fireEvent.change(backlogTitle(), { target: { value: "Ideas" } });
-  await waitFor(() => expect(routeCount("PUT /api/board")).toBe(1));
+  await waitFor(() => expect(routeCount("PUT /api/boards/1/content")).toBe(1));
   expect(requests.at(-1)?.body).toEqual({
     revision: 2,
     board: { ...saved.board, columns: [{ ...saved.board.columns[0], title: "Ideas" }, ...saved.board.columns.slice(1)] },
@@ -130,7 +130,7 @@ it("shows a board saved by the assistant without saving it again", async () => {
 
 it("blocks sending while a board save is in flight", async () => {
   const save = deferred();
-  respond("PUT /api/board", save.handler);
+  respond("PUT /api/boards/1/content", save.handler);
   await renderWorkspace();
   await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "Hello");
 
@@ -150,9 +150,9 @@ it("ignores a returned board while a user save is in flight and reloads after th
     board.columns[0].cardIds = ["card-2"];
     board.columns[4].cardIds.push("card-1");
   }, 2);
-  respond("POST /api/chat", chat.handler);
-  respond("PUT /api/board", save.handler);
-  respond("GET /api/board", () => Response.json(assistantBoard));
+  respond("POST /api/boards/1/chat", chat.handler);
+  respond("PUT /api/boards/1/content", save.handler);
+  respond("GET /api/boards/1/content", () => Response.json(assistantBoard));
   await renderWorkspace();
 
   await ask("Move card 1 to Done");
@@ -176,9 +176,9 @@ it("keeps the conflict message when the assistant's reply arrives after the relo
     board.columns[4].cardIds.push(...board.columns[0].cardIds);
     board.columns[0].cardIds = [];
   }, 2);
-  respond("POST /api/chat", chat.handler);
-  respond("PUT /api/board", save.handler);
-  respond("GET /api/board", () => Response.json(assistantBoard));
+  respond("POST /api/boards/1/chat", chat.handler);
+  respond("PUT /api/boards/1/content", save.handler);
+  respond("GET /api/boards/1/content", () => Response.json(assistantBoard));
   await renderWorkspace();
 
   await ask("Finish the Backlog");
@@ -189,15 +189,15 @@ it("keeps the conflict message when the assistant's reply arrives after the relo
 
   expect(screen.getByText(/The board changed before your last edit was saved/)).toBeVisible();
   expect(column("col-done").getByTestId("card-card-1")).toBeVisible();
-  expect(routeCount("PUT /api/board")).toBe(1);
+  expect(routeCount("PUT /api/boards/1/content")).toBe(1);
 });
 
 it("saves only the fields the user changed when the assistant edited the card meanwhile", async () => {
   const assistantBoard = boardWith((board) => {
     board.cards["card-3"].details = "Details from the assistant.";
   }, 2);
-  respond("POST /api/chat", () => Response.json({ reply: "Updated.", board: assistantBoard }));
-  respond("PUT /api/board", () => Response.json(boardWith((board) => {
+  respond("POST /api/boards/1/chat", () => Response.json({ reply: "Updated.", board: assistantBoard }));
+  respond("PUT /api/boards/1/content", () => Response.json(boardWith((board) => {
     board.cards["card-3"] = { id: "card-3", title: "Renamed by the user", details: "Details from the assistant." };
   }, 3)));
   await renderWorkspace();
@@ -210,7 +210,7 @@ it("saves only the fields the user changed when the assistant edited the card me
   await userEvent.type(card.getByLabelText("Card title"), "Renamed by the user");
   await userEvent.click(card.getByRole("button", { name: "Save changes" }));
 
-  await waitFor(() => expect(routeCount("PUT /api/board")).toBe(1));
+  await waitFor(() => expect(routeCount("PUT /api/boards/1/content")).toBe(1));
   const { board } = requests.at(-1)?.body as { board: typeof seed };
   expect(board.cards["card-3"]).toEqual({
     id: "card-3",
@@ -227,21 +227,21 @@ it("does not save a card edit that changes nothing", async () => {
   await userEvent.click(card.getByRole("button", { name: "Save changes" }));
 
   expect(card.getByRole("heading")).toHaveTextContent("Prototype analytics view");
-  expect(routeCount("PUT /api/board")).toBe(0);
+  expect(routeCount("PUT /api/boards/1/content")).toBe(0);
 });
 
 it("keeps the user's edit when the assistant's changes conflict", async () => {
   const chat = deferred();
   const conflict = "The board changed while the assistant was working. Its changes were not applied.";
-  respond("POST /api/chat", chat.handler);
-  respond("PUT /api/board", () => Response.json(boardWith((board) => {
+  respond("POST /api/boards/1/chat", chat.handler);
+  respond("PUT /api/boards/1/content", () => Response.json(boardWith((board) => {
     board.columns[0].title = "Ideas";
   }, 2)));
   await renderWorkspace();
 
   await ask("Move card 1 to Done");
   fireEvent.change(backlogTitle(), { target: { value: "Ideas" } });
-  await waitFor(() => expect(routeCount("PUT /api/board")).toBe(1));
+  await waitFor(() => expect(routeCount("PUT /api/boards/1/content")).toBe(1));
   await act(async () => chat.resolve(Response.json({ detail: conflict }, { status: 409 })));
 
   expect(screen.getByRole("alert")).toHaveTextContent(conflict);
@@ -251,7 +251,7 @@ it("keeps the user's edit when the assistant's changes conflict", async () => {
 });
 
 it("shows assistant errors and keeps the message for another try", async () => {
-  respond("POST /api/chat", () => Response.json({ detail: "Could not reach Ollama." }, { status: 502 }));
+  respond("POST /api/boards/1/chat", () => Response.json({ detail: "Could not reach Ollama." }, { status: 502 }));
   await renderWorkspace();
 
   await ask("Hello");
@@ -262,7 +262,7 @@ it("shows assistant errors and keeps the message for another try", async () => {
 });
 
 it("hands the unsent message back when the session expires during a chat", async () => {
-  respond("POST /api/chat", () => new Response(null, { status: 401 }));
+  respond("POST /api/boards/1/chat", () => new Response(null, { status: 401 }));
   await renderWorkspace();
 
   await ask("Hello");
@@ -271,7 +271,7 @@ it("hands the unsent message back when the session expires during a chat", async
 });
 
 it("starts with a message handed back from an expired session", async () => {
-  render(<BoardWorkspace onSessionExpired={expired} renderSessionControls={() => null} unsentMessage="Hello" />);
+  render(<BoardWorkspace boardId={1} title="Product launch" onSessionExpired={expired} renderSessionControls={() => null} unsentMessage="Hello" />);
   await screen.findByTestId("column-col-backlog");
 
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Hello");
@@ -282,12 +282,12 @@ it("keeps the conversation and a pending reply while a conflict reloads the boar
   const save = deferred();
   const reload = deferred();
   respond(
-    "POST /api/chat",
+    "POST /api/boards/1/chat",
     () => Response.json({ reply: "Two cards.", board: null }),
     chat.handler,
   );
-  respond("PUT /api/board", save.handler);
-  respond("GET /api/board", reload.handler);
+  respond("PUT /api/boards/1/content", save.handler);
+  respond("GET /api/boards/1/content", reload.handler);
   await renderWorkspace();
 
   await ask("What is in Backlog?");

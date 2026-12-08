@@ -1,16 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import seed from "../../backend/seed-board.json";
+import { demoBoardName, openBoard } from "./helpers";
 
-async function openBoard(page: Page) {
-  const login = await page.request.post("/api/auth/login", {
-    data: { username: "user", password: "password" },
-  });
-  expect(login.status()).toBe(204);
-  const { revision } = await (await page.request.get("/api/board")).json();
-  expect((await page.request.put("/api/board", { data: { revision, board: seed } })).ok()).toBe(true);
-  await page.goto("/");
-  await expect(page.getByTestId("column-col-backlog")).toBeVisible();
-}
+const chatRoute = "**/api/boards/*/chat";
 
 function sidebar(page: Page) {
   return page.getByRole("complementary", { name: "AI assistant" });
@@ -22,26 +13,26 @@ async function ask(page: Page, message: string) {
 }
 
 test("answers a question without changing the board", async ({ page }) => {
-  await openBoard(page);
-  await page.route("**/api/chat", (route) => route.fulfill({ json: { reply: "Backlog has two cards.", board: null } }));
+  const contentUrl = await openBoard(page);
+  await page.route(chatRoute, (route) => route.fulfill({ json: { reply: "Backlog has two cards.", board: null } }));
 
   await ask(page, "How many cards are in Backlog?");
 
   await expect(sidebar(page).getByRole("log")).toContainText("Backlog has two cards.");
-  const { revision } = await (await page.request.get("/api/board")).json();
+  const { revision } = await (await page.request.get(contentUrl)).json();
   expect(revision).toBe(2);
 });
 
 test("shows a multi-card change at once and keeps it after refresh", async ({ page }) => {
-  await openBoard(page);
-  await page.route("**/api/chat", async (route) => {
+  const contentUrl = await openBoard(page);
+  await page.route(chatRoute, async (route) => {
     // Save the change through the real API, as the chat endpoint does.
-    const current = await (await page.request.get("/api/board")).json();
+    const current = await (await page.request.get(contentUrl)).json();
     const board = structuredClone(current.board);
     board.columns[0].cardIds = [];
     board.columns[4].cardIds.push("card-1", "card-2");
     board.cards["card-3"].title = "Analytics view approved";
-    const saved = await (await page.request.put("/api/board", { data: { revision: current.revision, board } })).json();
+    const saved = await (await page.request.put(contentUrl, { data: { revision: current.revision, board } })).json();
     await route.fulfill({ json: { reply: "Moved both Backlog cards to Done and renamed card 3.", board: saved } });
   });
 
@@ -61,7 +52,7 @@ test("keeps the user's edit when it saves before the assistant's change", async 
   await openBoard(page);
   const conflict = "The board changed while the assistant was working. Its changes were not applied.";
   const release = Promise.withResolvers<void>();
-  await page.route("**/api/chat", async (route) => {
+  await page.route(chatRoute, async (route) => {
     await release.promise;
     await route.fulfill({ status: 409, json: { detail: conflict } });
   });
@@ -82,7 +73,7 @@ test("keeps the user's edit when it saves before the assistant's change", async 
 
 test("clears the conversation on sign-out", async ({ page }) => {
   await openBoard(page);
-  await page.route("**/api/chat", (route) => route.fulfill({ json: { reply: "Hello there.", board: null } }));
+  await page.route(chatRoute, (route) => route.fulfill({ json: { reply: "Hello there.", board: null } }));
   await ask(page, "Hello");
   await expect(sidebar(page).getByRole("log")).toContainText("Hello there.");
 
@@ -90,13 +81,14 @@ test("clears the conversation on sign-out", async ({ page }) => {
   await page.getByLabel("Username").fill("user");
   await page.getByLabel("Password").fill("password");
   await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: new RegExp(demoBoardName) }).click();
 
   await expect(sidebar(page).getByRole("log")).toBeEmpty();
 });
 
 test("keeps an unsent message through an expired session", async ({ page }) => {
   await openBoard(page);
-  await page.route("**/api/chat", (route) => route.fulfill({ status: 401, json: { detail: "Sign in to continue." } }));
+  await page.route(chatRoute, (route) => route.fulfill({ status: 401, json: { detail: "Sign in to continue." } }));
 
   await ask(page, "Move card 1 to Done");
   await expect(page.getByText("Your session expired. Sign in again.")).toBeVisible();
@@ -109,7 +101,7 @@ test("keeps an unsent message through an expired session", async ({ page }) => {
 
 test("can be used with the keyboard", async ({ page }) => {
   await openBoard(page);
-  await page.route("**/api/chat", (route) => route.fulfill({ json: { reply: "Sent from the keyboard.", board: null } }));
+  await page.route(chatRoute, (route) => route.fulfill({ json: { reply: "Sent from the keyboard.", board: null } }));
   const input = sidebar(page).getByRole("textbox", { name: "Message" });
 
   await input.focus();

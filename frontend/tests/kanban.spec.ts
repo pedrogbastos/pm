@@ -1,25 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import seed from "../../backend/seed-board.json";
-
-async function openBoard(page: Page) {
-  const login = await page.request.post("/api/auth/login", {
-    data: { username: "user", password: "password" },
-  });
-  expect(login.status()).toBe(204);
-  const current = await page.request.get("/api/board");
-  expect(current.ok()).toBe(true);
-  const { revision } = await current.json();
-  const reset = await page.request.put("/api/board", { data: { revision, board: seed } });
-  expect(reset.ok()).toBe(true);
-  await page.goto("/");
-  await expect(page.getByTestId("column-col-backlog")).toBeVisible();
-}
-
-function waitForSave(page: Page) {
-  return page.waitForResponse((response) =>
-    new URL(response.url()).pathname === "/api/board" && response.request().method() === "PUT"
-  );
-}
+import { demoBoardName, openBoard, waitForSave } from "./helpers";
 
 async function reloadAfterSave(page: Page, saved: ReturnType<typeof waitForSave>) {
   expect((await saved).ok()).toBe(true);
@@ -45,7 +25,7 @@ async function dragCard(page: Page, card: Locator, target: Locator) {
 
 test("loads the kanban board", async ({ page }) => {
   await openBoard(page);
-  await expect(page.getByRole("heading", { name: "Kanban Studio" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: demoBoardName, level: 1 })).toBeVisible();
   await expect(page.locator('[data-testid^="column-"]')).toHaveCount(5);
 });
 
@@ -203,7 +183,7 @@ test("cancels a draft and saves later card edits", async ({ page }) => {
 
 test("reconciles an unsuccessful save with the server", async ({ page }) => {
   await openBoard(page);
-  await page.route("**/api/board", async (route) => {
+  await page.route("**/api/boards/*/content", async (route) => {
     if (route.request().method() === "PUT") {
       await route.fulfill({ status: 500 });
     } else {
@@ -218,10 +198,10 @@ test("reconciles an unsuccessful save with the server", async ({ page }) => {
 });
 
 test("loads the newer server version after a stale save", async ({ page }) => {
-  await openBoard(page);
-  const latest = await (await page.request.get("/api/board")).json();
+  const contentUrl = await openBoard(page);
+  const latest = await (await page.request.get(contentUrl)).json();
   latest.board.columns[0].title = "Saved in another tab";
-  expect((await page.request.put("/api/board", { data: latest })).ok()).toBe(true);
+  expect((await page.request.put(contentUrl, { data: latest })).ok()).toBe(true);
 
   const title = page.getByTestId("column-col-backlog").getByRole("textbox", { name: "Column title" });
   const saved = waitForSave(page);
@@ -261,8 +241,10 @@ test("requires sign-in and keeps the session until sign-out", async ({ page }) =
 
   await password.fill("password");
   await signIn.click();
-  await expect(backlog).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your boards" })).toBeVisible();
   await expect(signIn).toHaveCount(0);
+  await page.getByRole("link", { name: new RegExp(demoBoardName) }).click();
+  await expect(backlog).toBeVisible();
   const sessionCookie = (await page.context().cookies())
     .find((cookie) => cookie.name === "kanban_session");
   expect(sessionCookie?.httpOnly).toBe(true);

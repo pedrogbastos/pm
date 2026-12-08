@@ -1,84 +1,75 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from os import environ
 from pathlib import Path
-from secrets import token_urlsafe
-from typing import Annotated
 
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
 
+from backend import accounts
+from backend.accounts import CurrentUser, create_user, hash_password
 from backend.ai import AIError
 from backend.assistant import ChatReply, ChatRequest, InvalidChange, answer
 from backend.board import (
+    Board,
     BoardNotFound,
+    BoardRename,
     BoardSnapshot,
+    BoardSummary,
+    NewBoard,
     StaleRevision,
-    initialize_database,
+    create_board,
+    delete_board,
+    list_boards,
     read_board,
+    rename_board,
     save_board,
 )
+from backend.db import Database, connect, migrate
 
 frontend_dir = Path(__file__).resolve().parents[1] / "frontend" / "out"
 default_database_path = Path(__file__).resolve().with_name("db.sqlite3")
+seed_path = Path(__file__).with_name("seed-board.json")
 demo_username = "user"
-session_cookie_name = "kanban_session"
-SessionCookie = Annotated[str, Cookie(alias=session_cookie_name)]
-sessions: dict[str, str] = {}
+demo_password = "password"
+
+
+def initialize_database(path: Path) -> None:
+    """Create or upgrade the schema, then make sure the demo account can sign in."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(connect(path)) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        migrate(connection)
+        demo = connection.execute(
+            "SELECT id, password_hash FROM users WHERE username = ?", (demo_username,)
+        ).fetchone()
+        if demo is None:
+            user_id = create_user(connection, demo_username, demo_password)
+            seed = Board.model_validate_json(seed_path.read_text(encoding="utf-8"))
+            create_board(connection, user_id, "Product launch", seed)
+        elif not demo[1]:
+            # Version 1 databases stored no passwords.
+            connection.execute(
+                "UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(demo_password), demo[0])
+            )
+        connection.execute("COMMIT")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     database_path = Path(environ.get("DATABASE_PATH", str(default_database_path)))
-    initialize_database(database_path, demo_username)
+    initialize_database(database_path)
     app.state.database_path = database_path
     yield
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(accounts.router)
 
 
-class Credentials(BaseModel):
-    username: str
-    password: str
-
-
-async def require_user(token: SessionCookie = "") -> str:
-    username = sessions.get(token)
-    if username is None:
-        raise HTTPException(
-            status_code=401,
-            detail="Sign in to continue.",
-            headers={"Cache-Control": "no-store"},
-        )
-    return username
-
-
-@app.post("/api/auth/login", status_code=204)
-async def login(credentials: Credentials, token: SessionCookie = "") -> Response:
-    if credentials.username != demo_username or credentials.password != "password":
-        raise HTTPException(status_code=401, detail="Invalid username or password.")
-
-    sessions.pop(token, None)
-    token = token_urlsafe()
-    sessions[token] = credentials.username
-    response = Response(status_code=204)
-    response.set_cookie(session_cookie_name, token, path="/api", httponly=True, samesite="strict")
-    return response
-
-
-@app.get("/api/auth/session")
-async def session(response: Response, username: Annotated[str, Depends(require_user)]) -> dict[str, str]:
-    response.headers["Cache-Control"] = "no-store"
-    return {"username": username}
-
-
-@app.post("/api/auth/logout", status_code=204)
-async def logout(token: SessionCookie = "") -> Response:
-    sessions.pop(token, None)
-    response = Response(status_code=204)
-    response.delete_cookie(session_cookie_name, path="/api", httponly=True, samesite="strict")
-    return response
+@app.exception_handler(BoardNotFound)
+def board_not_found(request: Request, error: BoardNotFound) -> JSONResponse:
+    return JSONResponse({"detail": "Board not found."}, status_code=404)
 
 
 @app.get("/api/health")
@@ -86,44 +77,45 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/api/board")
-def get_current_board(
-    request: Request,
-    response: Response,
-    username: Annotated[str, Depends(require_user)],
-) -> BoardSnapshot:
-    try:
-        board = read_board(request.app.state.database_path, username)
-    except BoardNotFound:
-        raise HTTPException(status_code=404, detail="Board not found.") from None
+@app.get("/api/boards")
+def get_boards(response: Response, connection: Database, user: CurrentUser) -> list[BoardSummary]:
     response.headers["Cache-Control"] = "no-store"
-    return board
+    return list_boards(connection, user.id)
 
 
-@app.put("/api/board")
-def replace_current_board(
-    request: Request,
-    snapshot: BoardSnapshot,
-    username: Annotated[str, Depends(require_user)],
-) -> BoardSnapshot:
+@app.post("/api/boards", status_code=201)
+def add_board(new_board: NewBoard, connection: Database, user: CurrentUser) -> BoardSummary:
+    return create_board(connection, user.id, new_board.name)
+
+
+@app.patch("/api/boards/{board_id}")
+def update_board(board_id: int, change: BoardRename, connection: Database, user: CurrentUser) -> BoardSummary:
+    return rename_board(connection, user.id, board_id, change.name)
+
+
+@app.delete("/api/boards/{board_id}", status_code=204)
+def remove_board(board_id: int, connection: Database, user: CurrentUser) -> None:
+    delete_board(connection, user.id, board_id)
+
+
+@app.get("/api/boards/{board_id}/content")
+def get_board(board_id: int, response: Response, connection: Database, user: CurrentUser) -> BoardSnapshot:
+    response.headers["Cache-Control"] = "no-store"
+    return read_board(connection, user.id, board_id)
+
+
+@app.put("/api/boards/{board_id}/content")
+def replace_board(board_id: int, snapshot: BoardSnapshot, connection: Database, user: CurrentUser) -> BoardSnapshot:
     try:
-        return save_board(request.app.state.database_path, username, snapshot)
-    except BoardNotFound:
-        raise HTTPException(status_code=404, detail="Board not found.") from None
+        return save_board(connection, user.id, board_id, snapshot)
     except StaleRevision:
         raise HTTPException(status_code=409, detail="Board changed. Refresh and retry.") from None
 
 
-@app.post("/api/chat")
-def chat_with_assistant(
-    request: Request,
-    chat_request: ChatRequest,
-    username: Annotated[str, Depends(require_user)],
-) -> ChatReply:
+@app.post("/api/boards/{board_id}/chat")
+def chat_with_assistant(board_id: int, chat_request: ChatRequest, connection: Database, user: CurrentUser) -> ChatReply:
     try:
-        return answer(request.app.state.database_path, username, chat_request)
-    except BoardNotFound:
-        raise HTTPException(status_code=404, detail="Board not found.") from None
+        return answer(connection, user.id, board_id, chat_request)
     except StaleRevision:
         raise HTTPException(
             status_code=409,

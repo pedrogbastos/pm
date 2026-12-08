@@ -8,6 +8,7 @@ import type { Snapshot } from "@/lib/kanban";
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 type ChatSidebarProps = {
+  boardId: number;
   canSend: boolean;
   initialDraft: string;
   onBoardSaved: (snapshot: Snapshot) => void;
@@ -24,7 +25,7 @@ async function errorMessage(response: Response) {
   return "The assistant could not answer. Try again.";
 }
 
-export function ChatSidebar({ canSend, initialDraft, onBoardSaved, onSessionExpired }: ChatSidebarProps) {
+export function ChatSidebar({ boardId, canSend, initialDraft, onBoardSaved, onSessionExpired }: ChatSidebarProps) {
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState(initialDraft);
   const [pending, setPending] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function ChatSidebar({ canSend, initialDraft, onBoardSaved, onSessionExpi
     setDraft("");
     setError("");
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch(`/api/boards/${boardId}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message, history }),

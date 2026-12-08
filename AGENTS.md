@@ -3,17 +3,17 @@
 ## Business Requirements
 
 This project is building a Project Management App. Key features:
-- A user can sign in
-- When signed in, the user sees a Kanban board representing their project
+- A user can create an account and sign in, change their password, and delete their account
+- When signed in, the user sees their Kanban boards, one per project, and can create, rename, open, and delete them
 - The Kanban board has fixed columns that can be renamed
 - The cards on the Kanban board can be moved with drag and drop, and edited
 - There is an AI chat feature in a sidebar; the AI is able to create / edit / move one or more cards
 
 ## Limitations
 
-For the MVP, there will only be a user sign in (hardcoded to 'user' and 'password') but the database will support multiple users for future.
+A demo account ('user' / 'password') is created on first start. Anyone who can reach the app can register an account.
 
-For the MVP, there will only be 1 Kanban board per signed in user.
+Every board has the same five fixed columns, which can be renamed.
 
 For the MVP, this will run locally (in a docker container)
 
