@@ -23,7 +23,12 @@
 }
 
 body {
-  background: var(--surface);
+  background:
+    radial-gradient(ellipse at 0% 0%, rgba(32, 157, 215, 0.12), transparent 45%),
+    radial-gradient(ellipse at 100% 100%, rgba(117, 57, 145, 0.12), transparent 50%),
+    radial-gradient(ellipse at 60% 0%, rgba(236, 173, 10, 0.08), transparent 40%),
+    var(--surface);
+  background-attachment: fixed;
   color: var(--navy-dark);
   font-family: var(--font-body), "Segoe UI", sans-serif;
   margin: 0;

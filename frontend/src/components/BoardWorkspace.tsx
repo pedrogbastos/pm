@@ -154,36 +154,43 @@ export function BoardWorkspace({ onSessionExpired, renderSessionControls, unsent
   );
   if (!board) {
     return (
-      <main className="mx-auto max-w-[1500px] px-6 py-12">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="font-display text-4xl font-semibold">Kanban Studio</h1>
+      <main className="p-4 sm:px-6">
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(110deg,#032147_0%,#0b3a6e_55%,#3b2a6b_100%)] px-4 py-3 text-white">
+          <h1 className="font-display text-xl font-semibold">Kanban Studio</h1>
           {sessionControls}
         </div>
         {loadFailed ? (
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 space-y-3 px-1">
             <p role="alert">{message}</p>
             {reloadButton}
           </div>
-        ) : <p role="status" className="mt-4">Loading board…</p>}
+        ) : <p role="status" className="mt-4 px-1 text-sm text-[var(--gray-text)]">Loading board…</p>}
       </main>
     );
   }
 
   return (
-    <div className="min-[1400px]:grid min-[1400px]:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="min-[1400px]:grid min-[1400px]:grid-cols-[minmax(0,1fr)_340px] min-[1800px]:grid-cols-[minmax(0,1fr)_400px]">
       <KanbanBoard
         board={board}
         onChange={changeBoard}
         sessionControls={
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              {saving && <p role="status" className="text-sm">Saving changes…</p>}
-              {message && <p role="alert" className="text-sm">{message}</p>}
-              {reloadButton}
-            </div>
+          <div className="flex items-center gap-3">
+            {saving && (
+              <p role="status" className="flex items-center gap-2 text-xs text-white/80">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-yellow)]" />
+                Saving changes…
+              </p>
+            )}
             {sessionControls}
           </div>
         }
+        notice={(message || reloadButton) && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border-l-4 border-[var(--accent-yellow)] bg-white px-4 py-2.5 text-sm text-[var(--navy-dark)] shadow-[0_1px_2px_rgba(3,33,71,0.06)]">
+            {message && <p role="alert">{message}</p>}
+            {reloadButton}
+          </div>
+        )}
       />
       <ChatSidebar
         canSend={!saving}

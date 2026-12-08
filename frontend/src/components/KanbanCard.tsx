@@ -3,6 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { CardForm } from "@/components/CardForm";
+import { GripIcon, PencilIcon, TrashIcon } from "@/components/Icons";
 import type { Card } from "@/lib/kanban";
 
 export type CardChanges = Partial<Pick<Card, "title" | "details">>;
@@ -12,6 +13,9 @@ type KanbanCardProps = {
   onEdit: (cardId: string, changes: CardChanges) => void;
   onDelete: (cardId: string) => void;
 };
+
+const iconButtonClass =
+  "grid h-7 w-7 place-items-center rounded-lg text-[var(--gray-text)] transition hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-[var(--primary-blue)]";
 
 export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
   // The card as it was when the form opened, so saving sends only what the user changed.
@@ -29,8 +33,9 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
       ref={setNodeRef}
       style={style}
       className={clsx(
-        "rounded-2xl border border-transparent bg-white px-4 py-4 shadow-[0_12px_24px_rgba(3,33,71,0.08)]",
-        "transition-all duration-150",
+        "rounded-xl border border-[var(--stroke)] border-l-4 border-l-[var(--column,var(--primary-blue))] bg-white p-3 shadow-[0_1px_3px_rgba(3,33,71,0.08)]",
+        "transition-shadow duration-150",
+        !isEditing && "cursor-grab hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--column,#209dd7)_25%,transparent)]",
         isDragging && "opacity-60 shadow-[0_18px_32px_rgba(3,33,71,0.16)]"
       )}
       {...(isEditing ? undefined : listeners)}
@@ -51,38 +56,41 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
         />
       ) : (
         <>
-          <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
+          <h4 className="font-display text-sm font-semibold leading-5 text-[var(--navy-dark)] [overflow-wrap:anywhere]">
             {card.title}
           </h4>
-          <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
+          <p className="mt-1 text-xs leading-5 text-[var(--gray-text)] [overflow-wrap:anywhere]">
             {card.details || "No details yet."}
           </p>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
+          <div className="-mb-1 -mx-1 mt-2 flex items-center gap-0.5">
             {/* Keyboard drag handle: Space picks the card up, arrow keys move it, Space drops it. */}
             <button
               type="button"
               ref={setActivatorNodeRef}
               {...attributes}
-              className="mr-auto rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
+              className={clsx(iconButtonClass, "mr-auto cursor-grab hover:text-[var(--navy-dark)]")}
               aria-label={`Move ${card.title}`}
+              title="Move"
             >
-              Move
+              <GripIcon />
             </button>
             <button
               type="button"
               onClick={() => setEditing(card)}
-              className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--primary-blue)] transition hover:border-[var(--stroke)]"
+              className={clsx(iconButtonClass, "hover:text-[var(--primary-blue)]")}
               aria-label={`Edit ${card.title}`}
+              title="Edit"
             >
-              Edit
+              <PencilIcon />
             </button>
             <button
               type="button"
               onClick={() => onDelete(card.id)}
-              className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
+              className={clsx(iconButtonClass, "hover:text-[var(--secondary-purple)]")}
               aria-label={`Delete ${card.title}`}
+              title="Delete"
             >
-              Remove
+              <TrashIcon />
             </button>
           </div>
         </>

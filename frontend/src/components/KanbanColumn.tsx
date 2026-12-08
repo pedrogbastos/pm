@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import clsx from "clsx";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -12,6 +13,7 @@ type KanbanColumnProps = {
   onAddCard: (columnId: string, title: string, details: string) => void;
   onEditCard: (cardId: string, changes: CardChanges) => void;
   onDeleteCard: (columnId: string, cardId: string) => void;
+  style?: CSSProperties;
 };
 
 export const KanbanColumn = ({
@@ -21,35 +23,36 @@ export const KanbanColumn = ({
   onAddCard,
   onEditCard,
   onDeleteCard,
+  style,
 }: KanbanColumnProps) => {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
   return (
     <section
       ref={setNodeRef}
+      style={style}
       className={clsx(
-        "flex min-h-[520px] flex-col rounded-3xl border border-[var(--stroke)] bg-[var(--surface-strong)] p-4 shadow-[var(--shadow)] transition",
-        isOver && "ring-2 ring-[var(--accent-yellow)]"
+        "flex min-w-0 flex-col rounded-2xl border border-[color-mix(in_srgb,var(--column)_18%,transparent)] border-t-4 border-t-[var(--column)] bg-[color-mix(in_srgb,var(--column)_9%,#f7f8fb)] p-2.5 transition sm:min-h-64",
+        isOver && "bg-[color-mix(in_srgb,var(--column)_18%,#f7f8fb)] ring-2 ring-[var(--column)]"
       )}
       data-testid={`column-${column.id}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="w-full">
-          <div className="flex items-center gap-3">
-            <div className="h-2 w-10 rounded-full bg-[var(--accent-yellow)]" />
-            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
-              {cards.length} cards
-            </span>
-          </div>
-          <input
-            value={column.title}
-            onChange={(event) => onRename(column.id, event.target.value)}
-            className="mt-3 w-full bg-transparent font-display text-lg font-semibold text-[var(--navy-dark)] outline-none"
-            aria-label="Column title"
-          />
-        </div>
+      <div className="flex items-center gap-2 px-1 pb-2.5 pt-0.5">
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--column)]" />
+        <input
+          value={column.title}
+          onChange={(event) => onRename(column.id, event.target.value)}
+          className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 font-display text-sm font-semibold text-[var(--navy-dark)] outline-none transition hover:bg-white/70 focus:bg-white focus:outline-2 focus:outline-[var(--primary-blue)]"
+          aria-label="Column title"
+        />
+        <span
+          className="shrink-0 rounded-full bg-[var(--column)] px-2 py-0.5 text-xs font-bold tabular-nums text-white"
+          aria-label={`${cards.length} ${cards.length === 1 ? "card" : "cards"}`}
+        >
+          {cards.length}
+        </span>
       </div>
-      <div className="mt-4 flex flex-1 flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <SortableContext items={column.cardIds} strategy={verticalListSortingStrategy}>
           {cards.map((card) => (
             <KanbanCard
@@ -61,7 +64,7 @@ export const KanbanColumn = ({
           ))}
         </SortableContext>
         {cards.length === 0 && (
-          <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-[var(--stroke)] px-3 py-6 text-center text-xs font-semibold uppercase tracking-[0.2em] text-[var(--gray-text)]">
+          <div className="flex items-center justify-center rounded-xl border border-dashed border-[color-mix(in_srgb,var(--column)_40%,transparent)] px-3 py-6 text-center text-xs font-medium text-[var(--gray-text)]">
             Drop a card here
           </div>
         )}

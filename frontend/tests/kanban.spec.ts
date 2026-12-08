@@ -101,10 +101,16 @@ test("reorders and moves cards with the keyboard", async ({ page }) => {
   const handle = page.getByRole("button", { name: "Move Align roadmap themes" });
   // Drop only after the screen reader announcement confirms the new target, as a user would.
   const announcement = page.locator('[id^="DndLiveRegion"]');
+  // dnd-kit listens for arrow keys from a timer it sets on pickup, and Chrome handles queued input before
+  // timers, so a fast production build can miss an arrow key sent at once. Let a later timer run first.
+  const pickUp = async () => {
+    await page.keyboard.press("Space");
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)));
+  };
 
   await handle.focus();
   let saved = waitForSave(page);
-  await page.keyboard.press("Space");
+  await pickUp();
   await page.keyboard.press("ArrowDown");
   await expect(announcement).toHaveText(/moved over droppable area card-2/);
   await page.keyboard.press("Space");
@@ -113,7 +119,7 @@ test("reorders and moves cards with the keyboard", async ({ page }) => {
 
   await handle.focus();
   saved = waitForSave(page);
-  await page.keyboard.press("Space");
+  await pickUp();
   await page.keyboard.press("ArrowRight");
   await expect(announcement).toHaveText(/moved over droppable area (card-3|col-discovery)/);
   await page.keyboard.press("Space");
