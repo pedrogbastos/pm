@@ -8,10 +8,8 @@ import { ApiError, api } from "@/lib/api";
 type SessionStatus = "checking" | "unavailable" | "signedOut" | "signedIn";
 type Mode = "signIn" | "register";
 
-const fieldClass =
-  "w-full rounded-xl border border-[var(--stroke)] px-3 py-2 focus:outline-2 focus:outline-[var(--primary-blue)]";
-const actionClass =
-  "w-full rounded-xl bg-[var(--secondary-purple)] px-4 py-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-60";
+const fieldClass = "ui-field px-3.5 py-2.5";
+const actionClass = "btn-primary w-full px-4 py-3";
 
 function authError(mode: Mode, error: unknown) {
   if (error instanceof ApiError) {
@@ -106,7 +104,7 @@ export function BoardSession() {
         unsentMessage={unsentMessage}
         renderSessionControls={(saving) => (
           <div className="flex items-center gap-3">
-            {error && <p role="alert" className="text-sm text-[var(--accent-yellow)]">{error}</p>}
+            {error && <p role="alert" className="text-sm text-[var(--yellow-soft)]">{error}</p>}
             <button type="button" className={headerButtonClass} onClick={signOut} disabled={pending || saving}>
               <SignOutIcon />
               {pending ? "Signing out…" : "Sign out"}
@@ -119,16 +117,24 @@ export function BoardSession() {
 
   const registering = mode === "register";
   return (
-    <main className="grid min-h-screen place-items-center px-6 py-12">
-      <section className="w-full max-w-sm overflow-hidden rounded-3xl border border-[var(--stroke)] bg-white p-8 shadow-[var(--shadow)] [border-top:6px_solid_transparent] [background:linear-gradient(white,white)_padding-box,linear-gradient(90deg,#ecad0a,#209dd7,#753991)_border-box]">
-        <span className="grid h-11 w-11 place-items-center rounded-xl bg-[linear-gradient(135deg,#032147,#753991)] text-[var(--accent-yellow)]">
-          <BoardIcon width={22} height={22} />
+    <main className="relative grid min-h-screen place-items-center overflow-hidden px-6 py-12">
+      {/* Two large blurred lights sit behind the card. */}
+      <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-[34rem] w-[34rem] -translate-x-[70%] -translate-y-[60%] rounded-full bg-[var(--secondary-purple)] opacity-40 blur-[120px]" />
+      <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-[26rem] w-[26rem] -translate-x-[10%] -translate-y-[20%] rounded-full bg-[var(--primary-blue)] opacity-25 blur-[120px]" />
+      <section className="glass halo w-full max-w-sm rounded-3xl p-8 [animation:rise_600ms_var(--ease-out)_both] sm:p-10">
+        <span className="brand-mark h-14 w-14 rounded-2xl">
+          <BoardIcon width={26} height={26} strokeWidth={2.2} />
         </span>
-        <h1 className="mt-4 font-display text-3xl font-semibold">Kanban Studio</h1>
-        <p className="mt-1 text-sm text-[var(--gray-text)]">
+        <h1 className="text-gradient mt-6 w-fit font-display text-4xl font-semibold tracking-tight">Kanban Studio</h1>
+        <p className="mt-2 text-sm text-[var(--ink-2)]">
           {registering ? "Create an account to start planning." : "Sign in to open your boards."}
         </p>
-        {status === "checking" && <p role="status" className="mt-4">Checking your session…</p>}
+        {status === "checking" && (
+          <p role="status" className="mt-6 flex items-center gap-3 text-sm text-[var(--ink-2)]">
+            <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-[var(--yellow-soft)]" />
+            Checking your session…
+          </p>
+        )}
         {status === "unavailable" && (
           <div className="mt-4 space-y-4">
             <p role="alert">Unable to check your session.</p>
@@ -146,14 +152,14 @@ export function BoardSession() {
         )}
         {status === "signedOut" && (
           <>
-            <form onSubmit={submit} method="post" className="mt-6 space-y-4">
-              <label className="block space-y-1">
-                <span className="block text-sm font-medium">Username</span>
+            <form onSubmit={submit} method="post" className="mt-8 space-y-5">
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold text-[var(--ink-2)]">Username</span>
                 <input name="username" autoComplete="username" className={fieldClass} required
                   {...(registering && { minLength: 3, maxLength: 32, pattern: "[A-Za-z0-9_.\\-]+" })} />
               </label>
-              <label className="block space-y-1">
-                <span className="block text-sm font-medium">Password</span>
+              <label className="block space-y-1.5">
+                <span className="block text-sm font-semibold text-[var(--ink-2)]">Password</span>
                 <input
                   name="password"
                   type="password"
@@ -163,16 +169,20 @@ export function BoardSession() {
                   {...(registering && { minLength: 8 })}
                 />
               </label>
-              {error && <p role="alert" className="text-sm text-[var(--secondary-purple)]">{error}</p>}
+              {error && (
+                <p role="alert" className="rounded-xl border border-[rgba(201,154,226,0.35)] bg-[rgba(117,57,145,0.18)] px-3 py-2 text-sm text-[var(--purple-soft)]">
+                  {error}
+                </p>
+              )}
               <button type="submit" className={actionClass} disabled={pending}>
                 {registering ? (pending ? "Creating account…" : "Create account") : pending ? "Signing in…" : "Sign in"}
               </button>
             </form>
-            <p className="mt-4 text-center text-sm text-[var(--gray-text)]">
+            <p className="mt-6 text-center text-sm text-[var(--ink-3)]">
               {registering ? "Already have an account?" : "New here?"}{" "}
               <button
                 type="button"
-                className="font-semibold text-[var(--primary-blue)] underline"
+                className="font-semibold text-[var(--blue-soft)] underline decoration-[rgba(108,198,240,0.4)] underline-offset-4 transition hover:text-white hover:decoration-white"
                 onClick={() => {
                   setError("");
                   setMode(registering ? "signIn" : "register");

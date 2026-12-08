@@ -27,7 +27,7 @@ export const CardForm = ({ card, submitLabel, onSubmit, onCancel }: CardFormProp
         onChange={(event) => setTitle(event.target.value)}
         aria-label="Card title"
         placeholder="Card title"
-        className="w-full rounded-lg border border-[var(--stroke)] bg-white px-2.5 py-1.5 text-sm font-medium text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
+        className="ui-field px-2.5 py-1.5 text-sm font-medium"
         required
       />
       <textarea
@@ -36,19 +36,19 @@ export const CardForm = ({ card, submitLabel, onSubmit, onCancel }: CardFormProp
         aria-label="Details"
         placeholder="Details"
         rows={3}
-        className="w-full resize-y rounded-lg border border-[var(--stroke)] bg-white px-2.5 py-1.5 text-xs leading-5 text-[var(--navy-dark)] outline-none transition focus:border-[var(--primary-blue)]"
+        className="ui-field resize-y px-2.5 py-1.5 text-xs leading-5"
       />
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="submit"
-          className="rounded-lg bg-[var(--secondary-purple)] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+          className="btn-primary px-3 py-1.5 text-xs"
         >
           {submitLabel}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]"
+          className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--ink-3)] transition hover:bg-white/5 hover:text-[var(--ink)]"
         >
           Cancel
         </button>

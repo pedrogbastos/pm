@@ -37,9 +37,12 @@ export function SignupForm() {
 
   return (
     <form id="signup" className="signup" onSubmit={submit} aria-labelledby="signup-title">
-      <h2 id="signup-title" className="signup__title">
-        Create an account
-      </h2>
+      <div className="signup__top">
+        <h2 id="signup-title" className="signup__title">
+          Create an account
+        </h2>
+        <p className="signup__sub">A username and a password. No email needed.</p>
+      </div>
       <div className="field">
         <label htmlFor="signup-username">Username</label>
         <input id="signup-username" name="username" autoComplete="username" required minLength={3} maxLength={32}

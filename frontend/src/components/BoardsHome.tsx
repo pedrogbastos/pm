@@ -1,19 +1,16 @@
 "use client";
 
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { PencilIcon, PlusIcon, TrashIcon } from "@/components/Icons";
+import { BoardIcon, PencilIcon, PlusIcon, TrashIcon } from "@/components/Icons";
 import { api, isUnauthorized } from "@/lib/api";
 import type { BoardSummary } from "@/lib/kanban";
 
-const tileAccents = ["#209dd7", "#753991", "#ecad0a", "#032147", "#888888"];
-const fieldClass =
-  "min-w-0 flex-1 rounded-xl border border-[var(--stroke)] bg-white px-3 py-2 text-sm focus:outline-2 focus:outline-[var(--primary-blue)]";
-const primaryClass =
-  "flex items-center gap-2 rounded-xl bg-[var(--secondary-purple)] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60";
-const quietClass =
-  "rounded-lg px-3 py-1.5 text-sm font-semibold text-[var(--navy-dark)] transition hover:bg-[var(--surface)]";
-const iconClass =
-  "grid h-8 w-8 place-items-center rounded-lg text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]";
+// The same lifted palette steps as the board columns, so each tile glows on the dark ground.
+const tileAccents = ["#209dd7", "#a35cc6", "#ecad0a", "#4f86d8", "#9a9a9a"];
+const fieldClass = "ui-field min-w-0 flex-1 px-3.5 py-2.5 text-sm";
+const primaryClass = "btn-primary px-4 py-2.5 text-sm";
+const quietClass = "rounded-lg px-3 py-2 text-sm font-semibold text-[var(--ink-2)] transition hover:bg-white/5 hover:text-[var(--ink)]";
+const iconClass = "icon-btn relative z-10";
 
 // SQLite stores UTC timestamps as "YYYY-MM-DD HH:MM:SS".
 const formatUpdated = (updatedAt: string) =>
@@ -73,15 +70,21 @@ export function BoardsHome({ boards, onChanged, onSessionExpired }: BoardsHomePr
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Your boards</h1>
-          <p className="mt-1 text-sm text-[var(--gray-text)]">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-[rgba(236,173,10,0.35)] bg-[rgba(236,173,10,0.1)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--yellow-soft)]">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent-yellow)] shadow-[0_0_8px_var(--accent-yellow)]" />
+            Workspace
+          </p>
+          <h1 className="font-display text-5xl font-semibold tracking-tight sm:text-6xl">
+            <span className="text-gradient">Your boards</span>
+          </h1>
+          <p className="mt-2 text-sm text-[var(--ink-3)]">
             {boards.length} {boards.length === 1 ? "board" : "boards"}
           </p>
         </div>
-        <form onSubmit={create} className="flex w-full max-w-md gap-2">
+        <form onSubmit={create} className="glass flex w-full max-w-md gap-2 rounded-2xl p-2">
           <label className="flex min-w-0 flex-1">
             <span className="sr-only">New board name</span>
             <input
@@ -100,22 +103,25 @@ export function BoardsHome({ boards, onChanged, onSessionExpired }: BoardsHomePr
         </form>
       </div>
 
-      {error && <p role="alert" className="text-sm text-[var(--secondary-purple)]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--purple-soft)]">{error}</p>}
 
       {boards.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-[var(--stroke)] bg-white/60 p-10 text-center text-[var(--gray-text)]">
+        <p className="rounded-3xl border border-dashed border-[var(--line-strong)] bg-white/[0.02] p-14 text-center text-[var(--ink-3)]">
           No boards yet. Create one to get started.
         </p>
       ) : (
-        <ul className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {boards.map((board, index) => (
             <li
               key={board.id}
-              style={{ "--tile": tileAccents[index % tileAccents.length] } as CSSProperties}
-              className="flex flex-col gap-3 rounded-2xl border border-[var(--stroke)] border-t-4 border-t-[var(--tile)] bg-white p-4 shadow-[0_1px_2px_rgba(3,33,71,0.06)]"
+              style={{ "--tile": tileAccents[index % tileAccents.length], animationDelay: `${index * 60}ms` } as CSSProperties}
+              className="glass group relative flex flex-col gap-3 overflow-hidden rounded-3xl p-5 [animation:rise_480ms_var(--ease-out)_both] transition duration-300 hover:-translate-y-1 hover:border-[color-mix(in_srgb,var(--tile)_55%,transparent)] hover:shadow-[0_30px_60px_-24px_color-mix(in_srgb,var(--tile)_80%,transparent)]"
             >
+              {/* A pool of the tile's color behind the content, and a lit top edge. */}
+              <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-[var(--tile)] opacity-20 blur-3xl transition duration-500 group-hover:opacity-40" />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--tile),transparent)] shadow-[0_0_14px_1px_var(--tile)]" />
               {renaming === board.id ? (
-                <form onSubmit={(event) => rename(event, board)} className="flex flex-col gap-2">
+                <form onSubmit={(event) => rename(event, board)} className="relative flex flex-col gap-2">
                   <label>
                     <span className="sr-only">Board name</span>
                     <input name="name" defaultValue={board.name} maxLength={80} required autoFocus className={`${fieldClass} w-full`} />
@@ -126,12 +132,16 @@ export function BoardsHome({ boards, onChanged, onSessionExpired }: BoardsHomePr
                   </div>
                 </form>
               ) : (
-                <div className="flex items-start gap-2">
-                  <a href={`#/boards/${board.id}`} className="min-w-0 flex-1 group">
-                    <h2 className="font-display text-lg font-semibold [overflow-wrap:anywhere] group-hover:text-[var(--primary-blue)]">
+                <div className="flex items-start gap-1">
+                  {/* The link covers the whole tile; the icon buttons sit above it. */}
+                  <a href={`#/boards/${board.id}`} className="min-w-0 flex-1 rounded-lg after:absolute after:inset-0 after:rounded-3xl after:content-['']">
+                    <span aria-hidden="true" className="mb-5 grid h-11 w-11 place-items-center rounded-2xl border border-[color-mix(in_srgb,var(--tile)_45%,transparent)] bg-[color-mix(in_srgb,var(--tile)_16%,transparent)] text-[var(--ink)] shadow-[0_0_24px_-6px_var(--tile)]">
+                      <BoardIcon width={20} height={20} />
+                    </span>
+                    <h2 className="font-display text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">
                       {board.name}
                     </h2>
-                    <p className="text-sm text-[var(--gray-text)]">
+                    <p className="mt-1 text-sm text-[var(--ink-3)]">
                       {board.cardCount} {board.cardCount === 1 ? "card" : "cards"} · Updated {formatUpdated(board.updatedAt)}
                     </p>
                   </a>
@@ -146,7 +156,7 @@ export function BoardsHome({ boards, onChanged, onSessionExpired }: BoardsHomePr
                 </div>
               )}
               {deleting === board.id && (
-                <div role="group" aria-label={`Confirm deleting ${board.name}`} className="space-y-2 rounded-xl bg-[rgba(117,57,145,0.06)] p-3 text-sm">
+                <div role="group" aria-label={`Confirm deleting ${board.name}`} className="relative z-10 space-y-3 rounded-2xl border border-[rgba(201,154,226,0.3)] bg-[rgba(117,57,145,0.18)] p-3.5 text-sm text-[var(--ink-2)] [animation:rise_240ms_var(--ease-out)_both]">
                   <p>Delete this board and its {board.cardCount} {board.cardCount === 1 ? "card" : "cards"}? This cannot be undone.</p>
                   <div className="flex gap-2">
                     <button type="button" className={primaryClass} disabled={pending} onClick={() => remove(board)}>

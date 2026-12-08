@@ -25,7 +25,8 @@ import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, moveCard, type BoardData, type Column } from "@/lib/kanban";
 
 // One palette color per column, in board order. Columns and cards read it from the --column variable.
-const columnAccents = ["#888888", "#209dd7", "#ecad0a", "#753991", "#032147"];
+// Purple and navy are lifted a step so they still glow on the dark ground.
+const columnAccents = ["#9a9a9a", "#209dd7", "#ecad0a", "#a35cc6", "#4f86d8"];
 const accentStyle = (index: number) => ({ "--column": columnAccents[index % columnAccents.length] }) as CSSProperties;
 
 function ColumnDropLabel({ column, index, disabled }: { column: Column; index: number; disabled: boolean }) {
@@ -41,11 +42,11 @@ function ColumnDropLabel({ column, index, disabled }: { column: Column; index: n
       title={`Drop a card here to move it to ${column.title}`}
       style={accentStyle(index)}
       className={clsx(
-        "flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/15",
-        isOver && "bg-white/25 ring-2 ring-[var(--accent-yellow)]"
+        "flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--column)_35%,transparent)] bg-[color-mix(in_srgb,var(--column)_10%,transparent)] px-3 py-1.5 text-xs font-semibold text-[var(--ink)] transition duration-200 hover:bg-[color-mix(in_srgb,var(--column)_20%,transparent)]",
+        isOver && "scale-105 border-[var(--column)] bg-[color-mix(in_srgb,var(--column)_30%,transparent)] shadow-[0_0_24px_-2px_var(--column)]"
       )}
     >
-      <span className="h-2 w-2 rounded-full bg-[var(--column)] shadow-[0_0_0_2px_rgba(255,255,255,0.85)]" />
+      <span className="h-2 w-2 rounded-full bg-[var(--column)] shadow-[0_0_10px_2px_var(--column)]" />
       {column.title}
     </div>
   );
@@ -166,20 +167,21 @@ export const KanbanBoard = ({ title, board, onChange, sessionControls, notice }:
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveCardId(null)}
       >
-        <header className="relative flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-2xl bg-[linear-gradient(110deg,#032147_0%,#0b3a6e_55%,#3b2a6b_100%)] px-4 py-3 text-white shadow-[0_10px_30px_rgba(3,33,71,0.25)]">
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-[linear-gradient(90deg,#ecad0a,#209dd7,#753991)]" />
+        <header className="glass relative flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl px-4 py-3">
+          <span aria-hidden="true" className="spectrum-line absolute inset-x-6 -bottom-px h-px" />
           <div className="flex items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--accent-yellow)] text-[var(--navy-dark)] shadow-[0_4px_12px_rgba(236,173,10,0.4)]">
-              <BoardIcon width={18} height={18} />
+            <span className="brand-mark h-10 w-10">
+              <BoardIcon width={19} height={19} strokeWidth={2.4} />
             </span>
             <div>
-              <h1 className="font-display text-xl font-semibold leading-6 text-white">{title}</h1>
-              <p className="text-xs text-white/70">
-                {cardCount} {cardCount === 1 ? "card" : "cards"} across {board.columns.length} columns
+              <h1 className="font-display text-xl font-semibold leading-6 tracking-tight text-[var(--ink)]">{title}</h1>
+              <p className="text-xs text-[var(--ink-3)]">
+                <span className="font-semibold tabular-nums text-[var(--yellow-soft)]">{cardCount}</span>{" "}
+                {cardCount === 1 ? "card" : "cards"} across {board.columns.length} columns
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {board.columns.map((column, index) => (
               <ColumnDropLabel key={column.id} column={column} index={index} disabled={keyboardDrag} />
             ))}

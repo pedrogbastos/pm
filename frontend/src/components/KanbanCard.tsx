@@ -14,8 +14,6 @@ type KanbanCardProps = {
   onDelete: (cardId: string) => void;
 };
 
-const iconButtonClass =
-  "grid h-7 w-7 place-items-center rounded-lg text-[var(--gray-text)] transition hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-[var(--primary-blue)]";
 
 export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
   // The card as it was when the form opened, so saving sends only what the user changed.
@@ -33,10 +31,10 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
       ref={setNodeRef}
       style={style}
       className={clsx(
-        "rounded-xl border border-[var(--stroke)] border-l-4 border-l-[var(--column,var(--primary-blue))] bg-white p-3 shadow-[0_1px_3px_rgba(3,33,71,0.08)]",
-        "transition-shadow duration-150",
-        !isEditing && "cursor-grab hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--column,#209dd7)_25%,transparent)]",
-        isDragging && "opacity-60 shadow-[0_18px_32px_rgba(3,33,71,0.16)]"
+        "kanban-card p-3 pl-4",
+        !isEditing && "cursor-grab",
+        // The overlay carries the card while it moves, so the original stays behind as a faint placeholder.
+        isDragging && "opacity-60 border-dashed border-[var(--column)]! bg-none! bg-transparent! [&>*]:opacity-0"
       )}
       {...(isEditing ? undefined : listeners)}
       data-testid={`card-${card.id}`}
@@ -56,19 +54,19 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
         />
       ) : (
         <>
-          <h4 className="font-display text-sm font-semibold leading-5 text-[var(--navy-dark)] [overflow-wrap:anywhere]">
+          <h4 className="font-display text-sm font-semibold leading-5 tracking-tight text-[var(--ink)] [overflow-wrap:anywhere]">
             {card.title}
           </h4>
-          <p className="mt-1 text-xs leading-5 text-[var(--gray-text)] [overflow-wrap:anywhere]">
+          <p className="mt-1 text-xs leading-5 text-[var(--ink-3)] [overflow-wrap:anywhere]">
             {card.details || "No details yet."}
           </p>
-          <div className="-mb-1 -mx-1 mt-2 flex items-center gap-0.5">
+          <div className="-mb-1.5 -mx-1.5 mt-2 flex items-center gap-0.5">
             {/* Keyboard drag handle: Space picks the card up, arrow keys move it, Space drops it. */}
             <button
               type="button"
               ref={setActivatorNodeRef}
               {...attributes}
-              className={clsx(iconButtonClass, "mr-auto cursor-grab hover:text-[var(--navy-dark)]")}
+              className="icon-btn mr-auto cursor-grab"
               aria-label={`Move ${card.title}`}
               title="Move"
             >
@@ -77,7 +75,7 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
             <button
               type="button"
               onClick={() => setEditing(card)}
-              className={clsx(iconButtonClass, "hover:text-[var(--primary-blue)]")}
+              className="icon-btn hover:!text-[var(--blue-soft)]"
               aria-label={`Edit ${card.title}`}
               title="Edit"
             >
@@ -86,7 +84,7 @@ export const KanbanCard = ({ card, onEdit, onDelete }: KanbanCardProps) => {
             <button
               type="button"
               onClick={() => onDelete(card.id)}
-              className={clsx(iconButtonClass, "hover:text-[var(--secondary-purple)]")}
+              className="icon-btn hover:!text-[var(--purple-soft)]"
               aria-label={`Delete ${card.title}`}
               title="Delete"
             >

@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type KeyboardEvent, useState, useSyncExternalStore } from "react";
 
 const noSubscription = () => () => {};
 
@@ -45,7 +45,8 @@ export function DemoSwitcher() {
   return (
     <div className="switch">
       {ready && (
-        <div className="seg" role="tablist" aria-label="Demo">
+        <div className="seg" role="tablist" aria-label="Demo" style={{ "--active": active } as CSSProperties}>
+          <span className="seg__glow" aria-hidden="true" />
           {states.map((state, index) => (
             <button key={state.id} id={`demo-tab-${state.id}`} type="button" role="tab" aria-selected={index === active}
               aria-controls={`demo-panel-${state.id}`} tabIndex={index === active ? 0 : -1}
@@ -58,9 +59,19 @@ export function DemoSwitcher() {
       {states.map((state, index) => (
         <figure key={state.id} id={`demo-panel-${state.id}`} className="shot" {...(ready && { role: "tabpanel",
           "aria-labelledby": `demo-tab-${state.id}` })} hidden={ready && index !== active}>
-          <div className="shot__frame" data-slot={`demo-${state.id}`} data-kind="product" data-alt={state.alt}>
+          <div className="shot__window">
+            <div className="shot__chrome" aria-hidden="true">
+              <span className="term__dots">
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="shot__url">127.0.0.1:8000</span>
+            </div>
+            <div className="shot__frame" data-slot={`demo-${state.id}`} data-kind="product" data-alt={state.alt}>
             {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
-            <img src={state.image} alt={state.alt} width={2880} height={1800} loading="lazy" />
+              <img src={state.image} alt={state.alt} width={2880} height={1800} loading="lazy" />
+            </div>
           </div>
           <figcaption>{state.caption}</figcaption>
         </figure>

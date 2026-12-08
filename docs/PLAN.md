@@ -158,10 +158,20 @@ The local MVP runs in one Docker container. FastAPI serves the static Next.js ap
 
 **Results (Parts 12 and 13).** All 83 backend tests passed with 99% statement coverage. The one uncovered line is the `ai.py` command-line entry. All 50 frontend unit tests passed. All 28 browser tests passed against the development server, with the Docker-only case skipped, and all 29 passed against a disposable Docker container. A read-only copy of the existing `board-data` volume upgraded to version 2 inside the new image: the demo user signed in with the demo password and found the existing board ("My board", 19 cards, revision 44). The new unit tests found that the API helper failed on the empty 201 body from registration. A browser test found that signing out after registering left the form in create-account mode, and a unit test now covers it. Screenshots at 1440 and 390 px showed tiles stretching to the tallest tile in a row, so tiles now align to the top.
 
+## Part 14. Visual redesign
+
+- [x] Move the app and the landing page to one dark theme built on the palette: a slowly drifting aurora, glass panels, columns and cards lit in their column color, and a turning gradient border on the sign-in card.
+- [x] Restyle every view (sign-in, board list, board, assistant, account) without changing text, labels, or behavior. Add loading skeletons for the board list and the board.
+- [x] Rebuild the landing page with a looping illustration of one assistant request, the screenshots in browser frames that straighten on scroll, a bento of facts, and terminal panels. Recapture the two screenshots in the new design.
+
+**Tests.** Run lint, the type check, Vitest, the backend tests, and Playwright against the development server and the production export. Compare screenshots at 1440 and 390 px, and check the landing illustration with reduced motion.
+
+**Results.** Lint, the type check, all 50 unit tests, and all 83 backend tests passed. All 28 browser tests passed in development, with the Docker-only case skipped, and all 29 passed against the production export served by FastAPI on a fresh database. Against a database already used for screenshots, the read-only chat test failed only because it expects a fresh board at revision 2. The new screenshots came from a live `qwen3:14b` run of the request in the caption: it made all three changes in 9 seconds, and a script confirmed that the board matched the caption before saving the images. The redesign found two bugs, both fixed. An unlayered global focus ring overrode Tailwind's `outline-none` on styled inputs, and the app's `.field` class also matched the landing form's field wrappers. The static serving test reads `Kanban Studio</h1>` from the export, so the sign-in gradient sits on the heading itself.
+
 ## Next parts
 
 Each later part follows the same pattern: backend and frontend tests, Playwright against development and Docker, and a Results paragraph.
 
-- Part 14. Card details: priority, due date, and labels on cards, shown on the card and editable in the card form and by the assistant.
-- Part 15. Search and filters: filter the open board by text, label, priority, and due date, and highlight overdue cards.
-- Part 16. Board activity: record who changed what on each board and show recent activity.
+- Part 15. Card details: priority, due date, and labels on cards, shown on the card and editable in the card form and by the assistant.
+- Part 16. Search and filters: filter the open board by text, label, priority, and due date, and highlight overdue cards.
+- Part 17. Board activity: record who changed what on each board and show recent activity.

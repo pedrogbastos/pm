@@ -136,7 +136,7 @@ export function BoardWorkspace({
 
   const sessionControls = renderSessionControls(saving);
   const reloadButton = loadFailed && (
-    <button type="button" className="font-semibold text-[var(--navy-dark)] underline"
+    <button type="button" className="font-semibold text-[var(--yellow-soft)] underline underline-offset-4 transition hover:text-white"
       onClick={() => {
         setMessage("");
         setLoadFailed(false);
@@ -149,16 +149,25 @@ export function BoardWorkspace({
   if (!board) {
     return (
       <main className="p-4 sm:px-6">
-        <div className="flex items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(110deg,#032147_0%,#0b3a6e_55%,#3b2a6b_100%)] px-4 py-3 text-white">
-          <h1 className="font-display text-xl font-semibold">{title}</h1>
+        <div className="glass flex flex-wrap items-center justify-between gap-4 rounded-2xl px-4 py-3">
+          <h1 className="font-display text-xl font-semibold tracking-tight">{title}</h1>
           {sessionControls}
         </div>
         {loadFailed ? (
-          <div className="mt-4 space-y-3 px-1">
+          <div className="glass mt-4 space-y-3 rounded-2xl p-5">
             <p role="alert">{message}</p>
             {reloadButton}
           </div>
-        ) : <p role="status" className="mt-4 px-1 text-sm text-[var(--gray-text)]">Loading board…</p>}
+        ) : (
+          <>
+            <p role="status" className="mt-4 px-1 text-sm text-[var(--ink-3)]">Loading board…</p>
+            <div aria-hidden="true" className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {[0, 1, 2, 3, 4].map((column) => (
+                <div key={column} className="skeleton h-80 rounded-[1.25rem]" style={{ animationDelay: `${column * 120}ms` }} />
+              ))}
+            </div>
+          </>
+        )}
       </main>
     );
   }
@@ -172,8 +181,8 @@ export function BoardWorkspace({
         sessionControls={
           <div className="flex items-center gap-3">
             {saving && (
-              <p role="status" className="flex items-center gap-2 text-xs text-white/80">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-yellow)]" />
+              <p role="status" className="flex items-center gap-2 rounded-full border border-[rgba(236,173,10,0.35)] bg-[rgba(236,173,10,0.1)] px-3 py-1 text-xs font-medium text-[var(--yellow-soft)]">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent-yellow)] shadow-[0_0_8px_var(--accent-yellow)]" />
                 Saving changes…
               </p>
             )}
@@ -181,7 +190,7 @@ export function BoardWorkspace({
           </div>
         }
         notice={(message || reloadButton) && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border-l-4 border-[var(--accent-yellow)] bg-white px-4 py-2.5 text-sm text-[var(--navy-dark)] shadow-[0_1px_2px_rgba(3,33,71,0.06)]">
+          <div className="glass flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border-[rgba(236,173,10,0.4)] px-4 py-2.5 text-sm text-[var(--ink)] shadow-[inset_3px_0_0_var(--accent-yellow),0_0_30px_-12px_var(--accent-yellow)] [animation:rise_300ms_var(--ease-out)_both]">
             {message && <p role="alert">{message}</p>}
             {reloadButton}
           </div>

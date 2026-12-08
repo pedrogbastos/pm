@@ -24,8 +24,7 @@ function subscribe(callback: () => void) {
 
 const useHash = () => useSyncExternalStore(subscribe, () => window.location.hash, () => "");
 
-export const headerButtonClass =
-  "flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-60 aria-[current=page]:bg-white/25";
+export const headerButtonClass = "btn-ghost px-3 py-1.5 text-sm";
 
 type AppShellProps = {
   username: string;
@@ -94,23 +93,28 @@ export function AppShell({ username, onSessionExpired, onSignedOut, renderSessio
   return (
     <div className="min-h-screen p-4 sm:px-6">
       <AppHeader>{navigation(false)}</AppHeader>
-      <main className="mx-auto mt-6 max-w-5xl">
+      <main className="mx-auto mt-10 max-w-6xl pb-16">
         {loadFailed ? (
-          <div className="space-y-3">
+          <div className="glass space-y-3 rounded-2xl p-6">
             <p role="alert">Unable to load your boards.</p>
-            <button type="button" className="font-semibold text-[var(--navy-dark)] underline" onClick={refreshBoards}>
+            <button type="button" className="btn-ghost px-4 py-2 text-sm" onClick={refreshBoards}>
               Try again
             </button>
           </div>
         ) : !boards ? (
-          <p role="status" className="text-sm text-[var(--gray-text)]">Loading boards…</p>
+          <div className="space-y-6">
+            <p role="status" className="text-sm text-[var(--ink-3)]">Loading boards…</p>
+            <div aria-hidden="true" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((tile) => <div key={tile} className="skeleton h-40 rounded-2xl" />)}
+            </div>
+          </div>
         ) : route.view === "account" ? (
           <AccountSettings username={username} onSessionExpired={onSessionExpired} onDeleted={onSignedOut} />
         ) : route.view === "board" ? (
-          <div className="space-y-3">
-            <h1 className="font-display text-2xl font-semibold">Board not found</h1>
-            <p className="text-[var(--gray-text)]">It may have been deleted.</p>
-            <a href="#/" className="font-semibold text-[var(--primary-blue)] underline">Back to all boards</a>
+          <div className="glass mx-auto max-w-md space-y-3 rounded-3xl p-10 text-center">
+            <h1 className="font-display text-3xl font-semibold tracking-tight">Board not found</h1>
+            <p className="text-[var(--ink-3)]">It may have been deleted.</p>
+            <a href="#/" className="btn-primary mt-2 px-5 py-2.5 text-sm">Back to all boards</a>
           </div>
         ) : (
           <BoardsHome boards={boards} onChanged={refreshBoards} onSessionExpired={onSessionExpired} />
@@ -122,13 +126,13 @@ export function AppShell({ username, onSessionExpired, onSignedOut, renderSessio
 
 export function AppHeader({ children }: { children: ReactNode }) {
   return (
-    <header className="relative flex flex-wrap items-center gap-x-6 gap-y-3 overflow-hidden rounded-2xl bg-[linear-gradient(110deg,#032147_0%,#0b3a6e_55%,#3b2a6b_100%)] px-4 py-3 text-white shadow-[0_10px_30px_rgba(3,33,71,0.25)]">
-      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-[linear-gradient(90deg,#ecad0a,#209dd7,#753991)]" />
-      <a href="#/" className="flex items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--accent-yellow)] text-[var(--navy-dark)] shadow-[0_4px_12px_rgba(236,173,10,0.4)]">
-          <BoardIcon width={18} height={18} />
+    <header className="glass relative mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl px-4 py-3">
+      <span aria-hidden="true" className="spectrum-line absolute inset-x-6 -bottom-px h-px" />
+      <a href="#/" className="group flex items-center gap-3 rounded-xl">
+        <span className="brand-mark h-10 w-10 transition duration-300 group-hover:rotate-[-8deg] group-hover:scale-105">
+          <BoardIcon width={19} height={19} strokeWidth={2.4} />
         </span>
-        <span className="font-display text-xl font-semibold">Kanban Studio</span>
+        <span className="font-display text-xl font-semibold tracking-tight">Kanban Studio</span>
       </a>
       <div className="ml-auto">{children}</div>
     </header>

@@ -12,7 +12,7 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
   return (
     <div className="mt-2">
       {isOpen ? (
-        <div className="rounded-xl border border-[var(--stroke)] bg-white p-3">
+        <div className="kanban-card p-3">
           <CardForm
             submitLabel="Add card"
             onSubmit={(title, details) => {
@@ -26,9 +26,11 @@ export const NewCardForm = ({ onAdd }: NewCardFormProps) => {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--gray-text)] transition hover:bg-white hover:text-[var(--primary-blue)] focus-visible:outline-2 focus-visible:outline-[var(--primary-blue)]"
+          className="group flex w-full items-center gap-2 rounded-xl border border-transparent px-2 py-2 text-sm font-medium text-[var(--ink-3)] transition hover:border-[color-mix(in_srgb,var(--column)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--column)_10%,transparent)] hover:text-[var(--ink)]"
         >
-          <PlusIcon />
+          <span className="grid h-5 w-5 place-items-center rounded-md bg-white/5 transition group-hover:bg-[var(--column)] group-hover:text-[var(--bg)] group-hover:shadow-[0_0_12px_var(--column)]">
+            <PlusIcon width={14} height={14} />
+          </span>
           Add a card
         </button>
       )}
