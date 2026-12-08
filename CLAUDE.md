@@ -30,6 +30,7 @@ Frontend (run from `frontend/`):
 
 ```sh
 npm run lint
+npx tsc --noEmit                                      # type check, including test files that the build does not check
 npm run test:unit                                     # Vitest
 npx vitest run src/components/ChatSidebar.test.tsx    # one file
 npm run test:e2e                                      # Playwright, starts Next.js :3100 and FastAPI :8100
@@ -45,3 +46,9 @@ Docker: `.\scripts\start.ps1` / `sh scripts/start.sh` serve the app at http://12
 - The Dockerfile and `.dockerignore` take every `backend/*.py` module, so a new module needs no change there. Anything else the backend needs at runtime, such as a data file or a subpackage, must be added to both.
 - Production is a Next.js static export (`output: "export"`) served by FastAPI's root static mount, so the frontend cannot use server-side Next.js features. API routes must be registered before that mount in `main.py`.
 - `docs/PLAN.md` tracks work as numbered parts with checklists, tests, and a **Results** paragraph recording what was verified. Update it when completing planned work.
+
+
+## DETAILED PLAN
+
+@docs/PLAN.md
+
